@@ -343,12 +343,46 @@ function selectItem(id, fly = true) {
     const latLng = L.latLng(mapInfo.coords[0], mapInfo.coords[1]);
     const marker = L.marker(latLng, {
       icon: markerIcon(info.color, isHotel ? 'is-hotel' : '', isHotel ? 'H' : ''),
-      title: item.title
+      title: item.title,
+      zIndexOffset: 500
     }).addTo(activeLayer);
     marker.bindTooltip(item.title, { direction: 'top', className: 'trip-tooltip', offset: [0, -9] });
-    els.cardRoute.hidden = true;
-    els.cardRoute.textContent = '';
-    map.setView(latLng, Number(mapInfo.zoom) || 13, { animate: fly && !reducedMotion });
+
+    if (isHotel) {
+      const contextEvents = data.items.filter(ev => ev.kind === 'event'
+        && ev.area === item.area
+        && ev.map && ev.map.type === 'point'
+        && Array.isArray(ev.map.coords) && ev.map.coords.length >= 2);
+      const fitPoints = [latLng];
+      contextEvents.forEach(ev => {
+        const point = L.latLng(ev.map.coords[0], ev.map.coords[1]);
+        fitPoints.push(point);
+        const contextMarker = L.marker(point, {
+          icon: markerIcon('#7c3aed', 'is-context'),
+          title: ev.title,
+          riseOnHover: true,
+          zIndexOffset: 200
+        }).addTo(activeLayer);
+        contextMarker.bindTooltip(ev.title, { direction: 'top', className: 'trip-tooltip', offset: [0, -7] });
+      });
+      if (contextEvents.length) {
+        els.cardRoute.hidden = false;
+        els.cardRoute.textContent = `На карте: H — отель; фиолетовые точки — места событий (${contextEvents.length})`;
+        map.fitBounds(L.latLngBounds(fitPoints), {
+          padding: [60, 60],
+          maxZoom: 12,
+          animate: fly && !reducedMotion
+        });
+      } else {
+        els.cardRoute.hidden = true;
+        els.cardRoute.textContent = '';
+        map.setView(latLng, Number(mapInfo.zoom) || 13, { animate: fly && !reducedMotion });
+      }
+    } else {
+      els.cardRoute.hidden = true;
+      els.cardRoute.textContent = '';
+      map.setView(latLng, Number(mapInfo.zoom) || 13, { animate: fly && !reducedMotion });
+    }
   }
 }
 
