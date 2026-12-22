@@ -14,7 +14,8 @@ const MODES = {
   flight: { label: 'Самолёт', color: '#2563eb', badge: 'badge-flight' },
   train: { label: 'Поезд', color: '#047857', badge: 'badge-train' },
   bus: { label: 'Автобус', color: '#c2410c', badge: 'badge-bus' },
-  sight: { label: 'Событие', color: '#7c3aed', badge: 'badge-sight' }
+  sight: { label: 'Событие', color: '#7c3aed', badge: 'badge-sight' },
+  hotel: { label: 'Отель', color: '#be185d', badge: 'badge-hotel' }
 };
 
 const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -32,6 +33,7 @@ const els = {
   cardTime: document.getElementById('map-card-time'),
   cardDesc: document.getElementById('map-card-desc'),
   cardRoute: document.getElementById('map-card-route'),
+  cardTravel: document.getElementById('map-card-travel'),
   reset: document.getElementById('map-reset')
 };
 
@@ -50,10 +52,27 @@ const escapeHtml = value => String(value ?? '')
   .replace(/'/g, '&#39;');
 
 const modeOf = item => {
+  if (item.kind === 'hotel') return 'hotel';
   if (item.kind === 'transfer') return MODES[item.mode] ? item.mode : 'flight';
   return 'sight';
 };
 const modeInfo = item => MODES[modeOf(item)] || MODES.sight;
+
+function travelListHtml(travel, className = 'hotel-travel') {
+  if (!Array.isArray(travel) || !travel.length) return '';
+  return `
+    <div class="${className}">
+      <div class="travel-head">Как добраться до плана</div>
+      <ul>
+        ${travel.map(row => `
+          <li>
+            <span class="travel-to">${escapeHtml(row.to)}</span>
+            <span class="travel-way">${escapeHtml(row.mode)}${row.time ? ` · ${escapeHtml(row.time)}` : ''}</span>
+            ${row.detail ? `<span class="travel-detail">${escapeHtml(row.detail)}</span>` : ''}
+          </li>`).join('')}
+      </ul>
+    </div>`;
+}
 
 // ── Таблица слева ─────────────────────────────────────────
 
@@ -65,7 +84,8 @@ for (const item of data.items) {
   const mode = modeOf(item);
   const info = modeInfo(item);
   const isTransfer = item.kind === 'transfer';
-  const badgeText = isTransfer ? `Переезд · ${info.label}` : 'Событие';
+  const isHotel = item.kind === 'hotel';
+  const badgeText = isHotel ? 'Отель' : (isTransfer ? `Переезд · ${info.label}` : 'Событие');
 
   const tr = document.createElement('tr');
   tr.dataset.id = item.id;
@@ -81,6 +101,7 @@ for (const item of data.items) {
   const linksHtml = links.length
     ? `<div class="event-links">${links.map(link => `<a href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.label)}</a>`).join('')}</div>`
     : '';
+  const hotelTravelHtml = isHotel ? travelListHtml(item.travel) : '';
 
   tdEvent.innerHTML = `
     <div class="event-head">
@@ -90,6 +111,7 @@ for (const item of data.items) {
     ${item.city ? `<div class="event-city">${escapeHtml(item.city)}</div>` : ''}
     ${item.time ? `<div class="event-time">${escapeHtml(item.time)}</div>` : ''}
     ${item.description ? `<p class="event-desc">${escapeHtml(item.description)}</p>` : ''}
+    ${hotelTravelHtml}
     ${linksHtml}
   `;
 
@@ -159,10 +181,10 @@ const bounds = L.latLngBounds([]);
 let overviewBounds = L.latLngBounds([]);
 const overviewSeen = new Set();
 
-function markerIcon(color, extraClass = '') {
+function markerIcon(color, extraClass = '', label = '') {
   return L.divIcon({
     className: `trip-marker ${extraClass}`.trim(),
-    html: `<span class="marker-core" style="--marker-color:${color}"></span>`,
+    html: `<span class="marker-core" style="--marker-color:${color}">${label ? `<b>${escapeHtml(label)}</b>` : ''}</span>`,
     iconSize: [22, 22],
     iconAnchor: [11, 11],
     tooltipAnchor: [0, -12]
@@ -259,12 +281,21 @@ function selectItem(id, fly = true) {
   }
 
   const info = modeInfo(item);
+  const isHotel = item.kind === 'hotel';
   const kicker = [item.date, item.weekday, item.city].filter(Boolean).join(' · ');
-  els.cardKicker.textContent = `${kicker}${item.kind === 'transfer' ? ' · переезд' : ''}`;
+  els.cardKicker.textContent = `${kicker}${item.kind === 'transfer' ? ' · переезд' : (isHotel ? ' · отель' : '')}`;
   els.cardTitle.textContent = item.title;
   els.cardTime.textContent = item.time || '';
   els.cardDesc.textContent = item.description || '';
   els.card.hidden = false;
+
+  if (isHotel && Array.isArray(item.travel) && item.travel.length) {
+    els.cardTravel.innerHTML = travelListHtml(item.travel, 'map-card-travel-inner');
+    els.cardTravel.hidden = false;
+  } else {
+    els.cardTravel.hidden = true;
+    els.cardTravel.innerHTML = '';
+  }
 
   const mapInfo = item.map || {};
   if (mapInfo.type === 'route' && Array.isArray(mapInfo.points) && mapInfo.points.length >= 2) {
@@ -311,7 +342,7 @@ function selectItem(id, fly = true) {
   } else if (Array.isArray(mapInfo.coords) && mapInfo.coords.length >= 2) {
     const latLng = L.latLng(mapInfo.coords[0], mapInfo.coords[1]);
     const marker = L.marker(latLng, {
-      icon: markerIcon(info.color),
+      icon: markerIcon(info.color, isHotel ? 'is-hotel' : '', isHotel ? 'H' : ''),
       title: item.title
     }).addTo(activeLayer);
     marker.bindTooltip(item.title, { direction: 'top', className: 'trip-tooltip', offset: [0, -9] });

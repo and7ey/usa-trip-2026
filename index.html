@@ -22,6 +22,7 @@
           <button type="button" class="filter is-active" data-filter="all">Все</button>
           <button type="button" class="filter" data-filter="transfer">Переезды</button>
           <button type="button" class="filter" data-filter="event">События</button>
+          <button type="button" class="filter" data-filter="hotel">Отели</button>
         </div>
       </header>
 
@@ -53,10 +54,12 @@
         <p class="map-card-time" id="map-card-time"></p>
         <p class="map-card-desc" id="map-card-desc"></p>
         <div class="map-card-route" id="map-card-route" hidden></div>
+        <div class="map-card-travel" id="map-card-travel" hidden></div>
       </section>
 
       <div class="map-legend" aria-hidden="true">
         <span><i class="legend-dot"></i>точка</span>
+        <span><i class="legend-dot hotel"></i>отель</span>
         <span><i class="legend-line flight"></i>самолёт</span>
         <span><i class="legend-line train"></i>поезд</span>
         <span><i class="legend-line bus"></i>автобус</span>
