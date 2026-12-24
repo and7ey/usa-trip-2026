@@ -31,14 +31,6 @@ const els = {
   updated: document.getElementById('trip-updated'),
   list: document.getElementById('journey-list'),
   scroll: document.getElementById('timeline-scroll'),
-  transfersPanel: document.getElementById('transfers-panel'),
-  transfersList: document.getElementById('transfers-list'),
-  transitPanel: document.getElementById('transit-panel'),
-  transitList: document.getElementById('transit-list'),
-  transitNote: document.getElementById('transit-note'),
-  loungesPanel: document.getElementById('lounges-panel'),
-  loungesList: document.getElementById('lounges-list'),
-  loungesNote: document.getElementById('lounges-note'),
   card: document.getElementById('map-card'),
   cardKicker: document.getElementById('map-card-kicker'),
   cardTitle: document.getElementById('map-card-title'),
@@ -77,6 +69,9 @@ const optionsLabel = n => plural(n, 'вариант', 'варианта', 'ва�
 
 const itemById = new Map(data.items.map(item => [item.id, item]));
 const cityById = new Map(data.journey.cities.map(city => [city.id, city]));
+const transferById = new Map((data.transfers || []).map(tr => [tr.id, tr]));
+const loungeById = new Map((data.lounges?.items || []).map(row => [row.id, row]));
+const transitByCity = new Map((data.transit?.items || []).map(row => [row.cityId, row]));
 
 const modeOf = item => {
   if (!item) return 'sight';
@@ -131,81 +126,6 @@ const optionsHtml = (title, options, distance, state = {}) => {
       ${rows}
     </div>`;
 };
-
-function renderInfoPanels() {
-  if (els.transfersPanel && els.transfersList && Array.isArray(data.transfers) && data.transfers.length) {
-    els.transfersList.innerHTML = data.transfers.map(tr => {
-      const cls = tr.status === 'booked' ? 'is-booked' : 'is-needed';
-      const badgeCls = tr.status === 'booked' ? 'badge-train' : 'badge-warn';
-      const meta = [tr.provider, tr.price].filter(Boolean).join(' · ');
-      return `
-        <div class="transfer-row ${cls}">
-          <div class="transfer-top">
-            <span class="badge ${badgeCls}">${escapeHtml(tr.statusLabel || (tr.status === 'booked' ? 'Заказан' : 'Необходимо заказать'))}</span>
-            <span class="transfer-date">${escapeHtml(tr.date || '')}</span>
-          </div>
-          <div class="transfer-route">${escapeHtml(tr.route)}</div>
-          ${meta ? `<div class="transfer-meta">${escapeHtml(meta)}</div>` : ''}
-          ${tr.note ? `<div class="transfer-note">${escapeHtml(tr.note)}</div>` : ''}
-          ${tr.url ? `<a class="transfer-link" href="${escapeHtml(tr.url)}" target="_blank" rel="noopener noreferrer">iWay · открыть заказ / условия</a>` : ''}
-        </div>`;
-    }).join('');
-    els.transfersPanel.hidden = false;
-  }
-
-  const transit = data.transit;
-  if (els.transitPanel && els.transitList && transit && Array.isArray(transit.items) && transit.items.length) {
-    els.transitList.innerHTML = transit.items.map(row => {
-      const lines = [
-        ['Где и зачем', row.summary],
-        ['Оплата', row.payment],
-        ['Стоимость', row.fare],
-        ['Что делать', row.recommendation]
-      ].filter(([, value]) => value && value !== '—');
-      const link = row.link && row.link.url
-        ? `<a class="transit-link" href="${escapeHtml(row.link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(row.link.label || 'Официальный сайт')}</a>`
-        : '';
-      return `
-        <div class="transit-row">
-          <div class="transit-head">
-            <span class="transit-city">${escapeHtml(row.city)}</span>
-            ${row.badge ? `<span class="transit-badge">${escapeHtml(row.badge)}</span>` : ''}
-          </div>
-          ${lines.map(([label, text]) => `<div class="transit-line"><span>${escapeHtml(label)}:</span> ${escapeHtml(text)}</div>`).join('')}
-          ${link}
-        </div>`;
-    }).join('');
-    if (els.transitNote) {
-      els.transitNote.textContent = transit.note || '';
-      els.transitNote.hidden = !transit.note;
-    }
-    els.transitPanel.hidden = false;
-  }
-
-  const lounges = data.lounges;
-  if (els.loungesPanel && els.loungesList && lounges && Array.isArray(lounges.items) && lounges.items.length) {
-    els.loungesList.innerHTML = lounges.items.map(row => {
-      const isAvailable = row.status === 'available';
-      const badgeCls = isAvailable ? 'badge-train' : 'badge-lounge-none';
-      return `
-        <div class="lounge-row ${isAvailable ? 'is-available' : 'is-none'}">
-          <div class="lounge-head">
-            <span class="lounge-place">${escapeHtml(row.place)}</span>
-            <span class="badge ${badgeCls}">${escapeHtml(row.statusLabel || (isAvailable ? 'Есть бизнес-зал' : 'Нет'))}</span>
-          </div>
-          ${row.terminal ? `<div class="lounge-terminal">${escapeHtml(row.terminal)}</div>` : ''}
-          ${row.name && row.name !== '—' ? `<div class="lounge-name">${escapeHtml(row.name)}</div>` : ''}
-          ${row.programs && row.programs !== '—' ? `<div class="lounge-programs">${escapeHtml(row.programs)}</div>` : ''}
-          ${row.detail ? `<div class="lounge-detail">${escapeHtml(row.detail)}</div>` : ''}
-        </div>`;
-    }).join('');
-    if (els.loungesNote) {
-      els.loungesNote.textContent = lounges.note || '';
-      els.loungesNote.hidden = !lounges.note;
-    }
-    els.loungesPanel.hidden = false;
-  }
-}
 
 // ── Двухуровневый список ───────────────────────────────────
 
@@ -301,6 +221,21 @@ function buildCity(city) {
     body.append(btn);
   }
 
+  const transitRow = transitByCity.get(city.id);
+  if (transitRow) {
+    const key = `${city.id}:transit`;
+    const btn = stopButton({
+      key,
+      kind: 'transit',
+      title: transitRow.badge || 'Метро и проездные',
+      badge: 'Метро и проездные',
+      badgeClass: 'badge-transit',
+      fromLine: transitRow.brief || transitRow.fare || ''
+    });
+    btn.addEventListener('click', () => selectTransit(city.id, true));
+    body.append(btn);
+  }
+
   if (city.attractions.length) {
     const label = document.createElement('div');
     label.className = 'stop-group-label';
@@ -385,6 +320,41 @@ function buildRouteRow(item) {
   return button;
 }
 
+function buildTransferRow(tr) {
+  const needs = tr.status === 'needs-order';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = `j-extra j-transfer ${needs ? 'is-needed' : 'is-booked'}`;
+  button.dataset.key = `transfer:${tr.id}`;
+  const sub = [tr.date, tr.provider, tr.price].filter(Boolean).join(' · ');
+  button.innerHTML = `
+    <span class="extra-badge badge ${needs ? 'badge-warn' : 'badge-train'}">${escapeHtml(needs ? 'Заказать' : 'Трансфер')}</span>
+    <span class="route-main">
+      <span class="extra-title">${escapeHtml(tr.route)}</span>
+      <span class="route-time">${escapeHtml(sub)}${needs ? ' · необходимо заказать' : ''}</span>
+    </span>
+    <span class="route-pin" aria-hidden="true">◎</span>`;
+  button.addEventListener('click', () => selectTransfer(tr.id, true));
+  return button;
+}
+
+function buildLoungeRow(rowData) {
+  const available = rowData.status === 'available';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = `j-extra j-lounge ${available ? 'is-available' : 'is-none'}`;
+  button.dataset.key = `lounge:${rowData.id}`;
+  button.innerHTML = `
+    <span class="extra-badge badge ${available ? 'badge-lounge' : 'badge-lounge-none'}">${escapeHtml(available ? 'Бизнес-зал' : 'Без зала')}</span>
+    <span class="route-main">
+      <span class="extra-title">${escapeHtml(rowData.place)}</span>
+      <span class="route-time">${escapeHtml(available ? (rowData.name || 'Есть бизнес-зал') : (rowData.statusLabel || 'Нет подходящего зала'))}</span>
+    </span>
+    <span class="route-pin" aria-hidden="true">◎</span>`;
+  button.addEventListener('click', () => selectLounge(rowData.id, true));
+  return button;
+}
+
 for (const entry of data.journey.flow) {
   if (entry.type === 'city') {
     const city = cityById.get(entry.cityId);
@@ -399,13 +369,24 @@ for (const entry of data.journey.flow) {
     const row = buildRouteRow(item);
     els.list.append(row);
     nodeByKey.set(row.dataset.key, row);
+  } else if (entry.type === 'transfer') {
+    const tr = transferById.get(entry.transferId);
+    if (!tr) continue;
+    const row = buildTransferRow(tr);
+    els.list.append(row);
+    nodeByKey.set(row.dataset.key, row);
+  } else if (entry.type === 'lounge') {
+    const rowData = loungeById.get(entry.loungeId);
+    if (!rowData) continue;
+    const row = buildLoungeRow(rowData);
+    els.list.append(row);
+    nodeByKey.set(row.dataset.key, row);
   }
 }
 
 const firstStay = data.journey.flow.find(e => e.type === 'city' && cityById.get(e.cityId)?.hotel);
 if (firstStay) setCityExpanded(firstStay.cityId, true);
 
-renderInfoPanels();
 
 function revealNode(node) {
   if (!node || !els.scroll) return;
@@ -589,6 +570,69 @@ function setCard({ kicker, title, time, desc, baggage = '', links = [], routeLin
   els.cardTravel.innerHTML = travel || '';
   els.cardTravel.hidden = !travel;
   els.card.hidden = false;
+}
+
+function resetMapForInfo() {
+  activeLayer.clearLayers();
+  if (!map.hasLayer(overviewLayer)) overviewLayer.addTo(map);
+  if (overviewBounds.isValid()) map.fitBounds(overviewBounds, { padding: [45, 45], maxZoom: 5, animate: !reducedMotion });
+}
+
+function selectTransfer(id) {
+  const tr = transferById.get(id);
+  if (!tr) return;
+  setSelectedKey(`transfer:${id}`);
+  resetMapForInfo();
+  const needs = tr.status === 'needs-order';
+  setCard({
+    kicker: `${tr.date || ''} · трансфер`,
+    title: tr.route,
+    time: tr.statusLabel || (needs ? 'Необходимо заказать' : 'Заказан'),
+    desc: tr.note || '',
+    links: tr.url ? [{ label: 'iWay — открыть заказ / условия', url: tr.url }] : [],
+    routeLine: [tr.provider, tr.price ? `цена: ${tr.price}` : ''].filter(Boolean).join(' · ')
+  });
+}
+
+function selectLounge(id) {
+  const row = loungeById.get(id);
+  if (!row) return;
+  setSelectedKey(`lounge:${id}`);
+  resetMapForInfo();
+  const block = [
+    row.terminal || '',
+    row.name && row.name !== '—' ? row.name : '',
+    row.detail || ''
+  ].filter(Boolean).join(' · ');
+  setCard({
+    kicker: 'Бизнес-зал',
+    title: row.place,
+    time: row.statusLabel || '',
+    desc: block,
+    routeLine: row.programs && row.programs !== '—' ? `Доступ: ${row.programs}` : ''
+  });
+}
+
+function selectTransit(cityId) {
+  const row = transitByCity.get(cityId);
+  if (!row) return;
+  const city = cityById.get(cityId);
+  setSelectedKey(`${cityId}:transit`);
+  resetMapForInfo();
+  const links = row.link && row.link.url ? [{ label: row.link.label || 'Официальный сайт', url: row.link.url }] : [];
+  const travel = optionsHtml('Подробно', [
+    { mode: 'Оплата', detail: row.payment },
+    { mode: 'Стоимость', detail: row.fare },
+    { mode: 'Что делать', detail: row.recommendation }
+  ], '');
+  setCard({
+    kicker: `${city?.name || row.city || ''} · метро и проездные`,
+    title: row.badge || 'Метро и проездные',
+    time: '',
+    desc: row.summary || '',
+    links,
+    travel
+  });
 }
 
 function selectRoute(itemId, fly = true) {

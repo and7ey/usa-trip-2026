@@ -9,7 +9,7 @@
   <title>Личный маршрут</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f5f8b'/%3E%3Cpath d='M16 7c-3 0-5.5 2.4-5.5 5.4 0 4.1 5.5 10.6 5.5 10.6s5.5-6.5 5.5-10.6C21.5 9.4 19 7 16 7Zm0 7.6a2.2 2.2 0 1 1 0-4.4 2.2 2.2 0 0 1 0 4.4Z' fill='white'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
-  <link rel="stylesheet" href="styles.css?v=8ca5a5911169">
+  <link rel="stylesheet" href="styles.css?v=b953c9477dc1">
 </head>
 <body>
   <div class="app-shell">
@@ -21,26 +21,11 @@
       </header>
 
       <div class="timeline-scroll" id="timeline-scroll">
-        <details class="info-panel" id="transfers-panel" open hidden>
-          <summary>Трансферы</summary>
-          <div class="transfers-list" id="transfers-list"></div>
-        </details>
-        <details class="info-panel" id="transit-panel" open hidden>
-          <summary>Метро и проездные</summary>
-          <div class="transit-list" id="transit-list"></div>
-          <p class="transit-note" id="transit-note" hidden></p>
-        </details>
-        <details class="info-panel" id="lounges-panel" open hidden>
-          <summary>Бизнес-залы</summary>
-          <div class="lounges-list" id="lounges-list"></div>
-          <p class="transit-note" id="lounges-note" hidden></p>
-        </details>
         <div class="journey-list" id="journey-list" aria-label="Города и маршруты поездки"></div>
       </div>
 
       <footer class="sidebar-foot">
         <span id="trip-updated"></span>
-        <span class="hint">Города раскрываются; клик по отелю покажет дорогу от вокзала/аэропорта, по маршруту — линию на карте</span>
       </footer>
     </aside>
 
@@ -78,7 +63,14 @@
 
   <noscript>Для просмотра маршрута и карты включите JavaScript.</noscript>
 
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
   <script src="vendor/leaflet/leaflet.js"></script>
-  <script type="module" src="unlock.js?v=8ba38227ed63"></script>
+  <script type="module" src="unlock.js?v=1c0c3607bfe1"></script>
 </body>
 </html>
