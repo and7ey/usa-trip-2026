@@ -36,6 +36,9 @@ const els = {
   transitPanel: document.getElementById('transit-panel'),
   transitList: document.getElementById('transit-list'),
   transitNote: document.getElementById('transit-note'),
+  loungesPanel: document.getElementById('lounges-panel'),
+  loungesList: document.getElementById('lounges-list'),
+  loungesNote: document.getElementById('lounges-note'),
   card: document.getElementById('map-card'),
   cardKicker: document.getElementById('map-card-kicker'),
   cardTitle: document.getElementById('map-card-title'),
@@ -177,6 +180,30 @@ function renderInfoPanels() {
       els.transitNote.hidden = !transit.note;
     }
     els.transitPanel.hidden = false;
+  }
+
+  const lounges = data.lounges;
+  if (els.loungesPanel && els.loungesList && lounges && Array.isArray(lounges.items) && lounges.items.length) {
+    els.loungesList.innerHTML = lounges.items.map(row => {
+      const isAvailable = row.status === 'available';
+      const badgeCls = isAvailable ? 'badge-train' : 'badge-lounge-none';
+      return `
+        <div class="lounge-row ${isAvailable ? 'is-available' : 'is-none'}">
+          <div class="lounge-head">
+            <span class="lounge-place">${escapeHtml(row.place)}</span>
+            <span class="badge ${badgeCls}">${escapeHtml(row.statusLabel || (isAvailable ? 'Есть бизнес-зал' : 'Нет'))}</span>
+          </div>
+          ${row.terminal ? `<div class="lounge-terminal">${escapeHtml(row.terminal)}</div>` : ''}
+          ${row.name && row.name !== '—' ? `<div class="lounge-name">${escapeHtml(row.name)}</div>` : ''}
+          ${row.programs && row.programs !== '—' ? `<div class="lounge-programs">${escapeHtml(row.programs)}</div>` : ''}
+          ${row.detail ? `<div class="lounge-detail">${escapeHtml(row.detail)}</div>` : ''}
+        </div>`;
+    }).join('');
+    if (els.loungesNote) {
+      els.loungesNote.textContent = lounges.note || '';
+      els.loungesNote.hidden = !lounges.note;
+    }
+    els.loungesPanel.hidden = false;
   }
 }
 
