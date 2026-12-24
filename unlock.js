@@ -56,7 +56,7 @@ const bytesToB64 = bytes => {
 
 async function getEnvelope() {
   if (envelope) return envelope;
-  const response = await fetch('payload.enc?v=5cff3602d9f0', { cache: 'no-store' });
+  const response = await fetch('payload.enc?v=52d8e21506e8', { cache: 'no-store' });
   if (!response.ok) throw Error('Не удалось загрузить защищённые данные');
   envelope = await response.json();
   if (envelope?.v !== 1) throw Error('Неизвестный формат данных');
@@ -97,7 +97,7 @@ function boot(payload) {
   const text = document.createElement('p');
   text.textContent = 'Строим маршрут…';
   loading.append(mark, text);
-  return import('./app.js?v=90e65778dbbb');
+  return import('./app.js?v=944c514e3bcb');
 }
 
 function showError(message) {

@@ -9,7 +9,7 @@
   <title>Личный маршрут</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f5f8b'/%3E%3Cpath d='M16 7c-3 0-5.5 2.4-5.5 5.4 0 4.1 5.5 10.6 5.5 10.6s5.5-6.5 5.5-10.6C21.5 9.4 19 7 16 7Zm0 7.6a2.2 2.2 0 1 1 0-4.4 2.2 2.2 0 0 1 0 4.4Z' fill='white'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
-  <link rel="stylesheet" href="styles.css?v=5cbadcd5e6c6">
+  <link rel="stylesheet" href="styles.css?v=a7ab3acd87b8">
 </head>
 <body>
   <div class="app-shell">
@@ -18,30 +18,15 @@
         <div class="eyebrow">Личный маршрут</div>
         <h1 id="trip-title">Личный маршрут</h1>
         <p id="trip-subtitle">Загрузка…</p>
-        <div class="filters" id="filters" role="group" aria-label="Фильтр событий" hidden>
-          <button type="button" class="filter is-active" data-filter="all">Все</button>
-          <button type="button" class="filter" data-filter="transfer">Переезды</button>
-          <button type="button" class="filter" data-filter="event">События</button>
-          <button type="button" class="filter" data-filter="hotel">Отели</button>
-        </div>
       </header>
 
       <div class="timeline-scroll" id="timeline-scroll">
-        <table class="timeline" aria-label="Даты и события поездки">
-          <thead>
-            <tr>
-              <th scope="col">Дата</th>
-              <th scope="col">Событие и ссылки</th>
-            </tr>
-          </thead>
-          <tbody id="timeline-body"></tbody>
-        </table>
-        <p class="empty-filter" id="empty-filter" hidden>В этом фильтре пока ничего нет.</p>
+        <div class="journey-list" id="journey-list" aria-label="Города и маршруты поездки"></div>
       </div>
 
       <footer class="sidebar-foot">
         <span id="trip-updated"></span>
-        <span class="hint">Выберите строку — на карте появится точка или маршрут</span>
+        <span class="hint">Города раскрываются; клик по отелю покажет дорогу от вокзала/аэропорта, по маршруту — линию на карте</span>
       </footer>
     </aside>
 
@@ -53,6 +38,8 @@
         <h2 id="map-card-title"></h2>
         <p class="map-card-time" id="map-card-time"></p>
         <p class="map-card-desc" id="map-card-desc"></p>
+        <div class="map-card-baggage" id="map-card-baggage" hidden></div>
+        <div class="map-card-links" id="map-card-links" hidden></div>
         <div class="map-card-route" id="map-card-route" hidden></div>
         <div class="map-card-travel" id="map-card-travel" hidden></div>
       </section>
@@ -78,6 +65,6 @@
   <noscript>Для просмотра маршрута и карты включите JavaScript.</noscript>
 
   <script src="vendor/leaflet/leaflet.js"></script>
-  <script type="module" src="unlock.js?v=8e7b32f8d2dd"></script>
+  <script type="module" src="unlock.js?v=82d7fb98f183"></script>
 </body>
 </html>
