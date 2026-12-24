@@ -31,6 +31,11 @@ const els = {
   updated: document.getElementById('trip-updated'),
   list: document.getElementById('journey-list'),
   scroll: document.getElementById('timeline-scroll'),
+  transfersPanel: document.getElementById('transfers-panel'),
+  transfersList: document.getElementById('transfers-list'),
+  transitPanel: document.getElementById('transit-panel'),
+  transitList: document.getElementById('transit-list'),
+  transitNote: document.getElementById('transit-note'),
   card: document.getElementById('map-card'),
   cardKicker: document.getElementById('map-card-kicker'),
   cardTitle: document.getElementById('map-card-title'),
@@ -88,12 +93,15 @@ const linksHtml = links => {
   return links.map(link => `<a href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.label)}</a>`).join('');
 };
 
-const optionsHtml = (title, options, distance, booked = '') => {
-  if (!Array.isArray(options) || !options.length) return '';
-  return `
-    <div class="route-options">
-      ${booked ? `<div class="route-booked">✓ ${escapeHtml(booked)}</div>` : ''}
-      <div class="travel-head">${escapeHtml(booked ? 'Запасные варианты' : title)}</div>
+const optionsHtml = (title, options, distance, state = {}) => {
+  const hasOptions = Array.isArray(options) && options.length > 0;
+  const booked = state.booked || '';
+  const needs = !!state.needsBooking;
+  const note = state.bookingNote || '';
+  const url = state.bookingUrl || '';
+  if (!hasOptions && !booked && !needs) return '';
+  const rows = hasOptions ? `
+      <div class="travel-head">${escapeHtml((booked || needs) ? 'Запасные варианты' : title)}</div>
       ${distance ? `<div class="route-distance">Расстояние: ${escapeHtml(distance)}</div>` : ''}
       <ul>
         ${options.map(row => `
@@ -104,9 +112,73 @@ const optionsHtml = (title, options, distance, booked = '') => {
             </span>
             ${row.detail ? `<span class="travel-detail">${escapeHtml(row.detail)}</span>` : ''}
           </li>`).join('')}
-      </ul>
+      </ul>` : '';
+  return `
+    <div class="route-options">
+      ${booked ? `<div class="route-booked">
+        <strong>✓ ${escapeHtml(booked)}</strong>
+        ${note ? `<span>${escapeHtml(note)}</span>` : ''}
+        ${url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">iWay — открыть</a>` : ''}
+      </div>` : ''}
+      ${needs ? `<div class="route-booking-needed">
+        <strong>⚠ Необходимо заказать</strong>
+        ${note ? `<span>${escapeHtml(note)}</span>` : ''}
+        ${url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">iWay — открыть заказ</a>` : ''}
+      </div>` : ''}
+      ${rows}
     </div>`;
 };
+
+function renderInfoPanels() {
+  if (els.transfersPanel && els.transfersList && Array.isArray(data.transfers) && data.transfers.length) {
+    els.transfersList.innerHTML = data.transfers.map(tr => {
+      const cls = tr.status === 'booked' ? 'is-booked' : 'is-needed';
+      const badgeCls = tr.status === 'booked' ? 'badge-train' : 'badge-warn';
+      const meta = [tr.provider, tr.price].filter(Boolean).join(' · ');
+      return `
+        <div class="transfer-row ${cls}">
+          <div class="transfer-top">
+            <span class="badge ${badgeCls}">${escapeHtml(tr.statusLabel || (tr.status === 'booked' ? 'Заказан' : 'Необходимо заказать'))}</span>
+            <span class="transfer-date">${escapeHtml(tr.date || '')}</span>
+          </div>
+          <div class="transfer-route">${escapeHtml(tr.route)}</div>
+          ${meta ? `<div class="transfer-meta">${escapeHtml(meta)}</div>` : ''}
+          ${tr.note ? `<div class="transfer-note">${escapeHtml(tr.note)}</div>` : ''}
+          ${tr.url ? `<a class="transfer-link" href="${escapeHtml(tr.url)}" target="_blank" rel="noopener noreferrer">iWay · открыть заказ / условия</a>` : ''}
+        </div>`;
+    }).join('');
+    els.transfersPanel.hidden = false;
+  }
+
+  const transit = data.transit;
+  if (els.transitPanel && els.transitList && transit && Array.isArray(transit.items) && transit.items.length) {
+    els.transitList.innerHTML = transit.items.map(row => {
+      const lines = [
+        ['Где и зачем', row.summary],
+        ['Оплата', row.payment],
+        ['Стоимость', row.fare],
+        ['Что делать', row.recommendation]
+      ].filter(([, value]) => value && value !== '—');
+      const link = row.link && row.link.url
+        ? `<a class="transit-link" href="${escapeHtml(row.link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(row.link.label || 'Официальный сайт')}</a>`
+        : '';
+      return `
+        <div class="transit-row">
+          <div class="transit-head">
+            <span class="transit-city">${escapeHtml(row.city)}</span>
+            ${row.badge ? `<span class="transit-badge">${escapeHtml(row.badge)}</span>` : ''}
+          </div>
+          ${lines.map(([label, text]) => `<div class="transit-line"><span>${escapeHtml(label)}:</span> ${escapeHtml(text)}</div>`).join('')}
+          ${link}
+        </div>`;
+    }).join('');
+    if (els.transitNote) {
+      els.transitNote.textContent = transit.note || '';
+      els.transitNote.hidden = !transit.note;
+    }
+    els.transitPanel.hidden = false;
+  }
+}
 
 // ── Двухуровневый список ───────────────────────────────────
 
@@ -185,7 +257,9 @@ function buildCity(city) {
     const fromLine = route
       ? (route.booked
         ? `${route.booked} · ${route.distance}`
-        : `От ${route.fromTitle}: ${route.distance} · ${optionsLabel(route.options.length)}`)
+        : (route.needsBooking
+          ? `⚠ Необходимо заказать · ${route.distance}`
+          : `От ${route.fromTitle}: ${route.distance} · ${optionsLabel(route.options.length)}`))
       : '';
     const btn = stopButton({
       key: `${city.id}:hotel`,
@@ -236,7 +310,11 @@ function buildCity(city) {
       badge: `Выезд${m.label === 'Самолёт' ? ' · самолёт' : m.label === 'Поезд' ? ' · поезд' : ''}`,
       badgeClass: m.badge,
       when: city.departure.time || '',
-      fromLine: route ? `От отеля: ${route.distance} · ${optionsLabel(route.options.length)}` : '',
+      fromLine: route
+        ? (route.needsBooking
+          ? `⚠ Необходимо заказать · ${route.distance}`
+          : (route.booked ? `${route.booked} · ${route.distance}` : `От отеля: ${route.distance} · ${optionsLabel(route.options.length)}`))
+        : '',
       meta: city.departure.code || ''
     });
     btn.addEventListener('click', () => selectStop(city.id, 'departure', null, true));
@@ -299,6 +377,8 @@ for (const entry of data.journey.flow) {
 
 const firstStay = data.journey.flow.find(e => e.type === 'city' && cityById.get(e.cityId)?.hotel);
 if (firstStay) setCityExpanded(firstStay.cityId, true);
+
+renderInfoPanels();
 
 function revealNode(node) {
   if (!node || !els.scroll) return;
@@ -579,7 +659,12 @@ function selectStop(cityId, type, itemId, fly = true) {
         if (rb) bounds.extend(rb);
       }
       route.geometry?.forEach(p => bounds.extend(L.latLng(p[0], p[1])));
-      travel = optionsHtml(`Как добраться от ${route.fromTitle}`, route.options, route.distance, route.booked || '');
+      travel = optionsHtml(`Как добраться от ${route.fromTitle}`, route.options, route.distance, {
+        booked: route.booked || '',
+        needsBooking: route.needsBooking,
+        bookingNote: route.bookingNote || '',
+        bookingUrl: route.bookingUrl || ''
+      });
       routeLine = `Маршрут: ${route.fromTitle} → отель · ${route.distance}`;
     }
     if (hub) {
@@ -661,7 +746,12 @@ function selectStop(cityId, type, itemId, fly = true) {
         if (rb) bounds.extend(rb);
       }
       route.geometry?.forEach(p => bounds.extend(L.latLng(p[0], p[1])));
-      travel = optionsHtml('Как добраться от отеля', route.options, route.distance);
+      travel = optionsHtml('Как добраться от отеля', route.options, route.distance, {
+        booked: route.booked || '',
+        needsBooking: route.needsBooking,
+        bookingNote: route.bookingNote || '',
+        bookingUrl: route.bookingUrl || ''
+      });
       routeLine = `Маршрут: отель → ${hub.title} · ${route.distance}`;
     }
     addPoint(hub.coords, info.color, { extraClass: 'is-endpoint', tooltip: hub.title, z: 400 });

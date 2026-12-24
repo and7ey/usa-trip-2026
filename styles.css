@@ -1023,3 +1023,132 @@ button, input { font: inherit; }
   line-height: 1.4;
   font-weight: 700;
 }
+
+/* ── Панели: трансферы и метро ───────────────────────────── */
+
+.info-panel {
+  margin: 8px 10px 6px;
+  border: 1px solid #dfe7ef;
+  border-radius: 10px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.info-panel[hidden] { display: none; }
+
+.info-panel > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 10px 12px;
+  font-size: 11px;
+  font-weight: 760;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: var(--accent-ink);
+  background: #f4f8fb;
+  border-bottom: 1px solid #e5edf4;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.info-panel > summary::-webkit-details-marker { display: none; }
+.info-panel > summary::after { content: "▾"; font-size: 11px; color: #6f8ba1; }
+.info-panel:not([open]) > summary { border-bottom: 0; }
+.info-panel:not([open]) > summary::after { content: "▸"; }
+
+.transfers-list,
+.transit-list {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+}
+
+.transfer-row {
+  padding: 8px 9px;
+  border-radius: 8px;
+  border: 1px solid #e2eaf1;
+  background: #fbfcfd;
+  display: grid;
+  gap: 3px;
+}
+
+.transfer-row.is-booked { border-color: #b9dfcd; background: #f0faf5; }
+.transfer-row.is-needed { border-color: #f0cfa4; background: #fff7ec; }
+
+.transfer-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.transfer-date { font-size: 10px; font-weight: 750; color: #6b7e91; }
+.transfer-route { font-size: 11.8px; line-height: 1.32; font-weight: 730; color: #1e3042; }
+.transfer-meta { font-size: 10.2px; line-height: 1.32; color: #52697d; font-weight: 650; }
+.transfer-note { font-size: 10px; line-height: 1.35; color: #6e7e8f; }
+
+.transfer-link,
+.route-booking-needed a,
+.route-booked a,
+.transit-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  width: fit-content;
+  margin-top: 3px;
+  padding: 3px 7px;
+  border-radius: 5px;
+  border: 1px solid #c9dce9;
+  background: #fff;
+  color: #1c567e;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-decoration: none;
+}
+
+.transfer-link::after,
+.route-booking-needed a::after,
+.route-booked a::after,
+.transit-link::after { content: "↗"; font-size: 9px; opacity: .7; }
+
+.badge-warn { background: #ffe9cc; color: #92400e; }
+
+.transit-row {
+  padding: 8px 9px;
+  border-radius: 8px;
+  border: 1px solid #e2eaf1;
+  background: #fbfcfd;
+  display: grid;
+  gap: 3px;
+}
+
+.transit-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.transit-city { font-size: 12px; font-weight: 760; color: #1c2d3f; }
+.transit-badge { font-size: 9px; font-weight: 750; text-transform: uppercase; letter-spacing: .04em; color: #1f5f8b; background: #e8f2fa; padding: 2px 5px; border-radius: 4px; }
+.transit-line { font-size: 10.3px; line-height: 1.38; color: #5c6e80; }
+.transit-line span { font-weight: 720; color: #334b61; }
+.transit-note { margin: 0; padding: 0 12px 10px; font-size: 10.2px; line-height: 1.4; color: #76879a; }
+.transit-note[hidden] { display: none; }
+
+.route-booking-needed {
+  margin-bottom: 7px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  border: 1px solid #f0cfa4;
+  background: #fff7ec;
+  color: #8a4b12;
+  font-size: 10.8px;
+  line-height: 1.42;
+  display: grid;
+  gap: 3px;
+}
+
+.route-booking-needed strong { font-size: 11px; }
+.route-booked {
+  display: grid;
+  gap: 3px;
+}
+.route-booked strong { font-size: 11px; color: #0c6248; }
+.route-booked span { font-size: 10.5px; line-height: 1.38; color: #21624f; font-weight: 600; }
