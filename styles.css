@@ -1011,3 +1011,15 @@ button, input { font: inherit; }
 }
 
 .map-card-baggage[hidden] { display: none; }
+
+.route-booked {
+  margin-bottom: 7px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  border: 1px solid #b9dfcd;
+  background: #ecf9f2;
+  color: #0c6248;
+  font-size: 11px;
+  line-height: 1.4;
+  font-weight: 700;
+}

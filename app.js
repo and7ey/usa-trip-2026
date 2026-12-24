@@ -88,11 +88,12 @@ const linksHtml = links => {
   return links.map(link => `<a href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.label)}</a>`).join('');
 };
 
-const optionsHtml = (title, options, distance) => {
+const optionsHtml = (title, options, distance, booked = '') => {
   if (!Array.isArray(options) || !options.length) return '';
   return `
     <div class="route-options">
-      <div class="travel-head">${escapeHtml(title)}</div>
+      ${booked ? `<div class="route-booked">✓ ${escapeHtml(booked)}</div>` : ''}
+      <div class="travel-head">${escapeHtml(booked ? 'Запасные варианты' : title)}</div>
       ${distance ? `<div class="route-distance">Расстояние: ${escapeHtml(distance)}</div>` : ''}
       <ul>
         ${options.map(row => `
@@ -182,7 +183,9 @@ function buildCity(city) {
     const item = itemById.get(city.hotel.itemId);
     const route = city.hotel.route;
     const fromLine = route
-      ? `От ${route.fromTitle}: ${route.distance} · ${optionsLabel(route.options.length)}`
+      ? (route.booked
+        ? `${route.booked} · ${route.distance}`
+        : `От ${route.fromTitle}: ${route.distance} · ${optionsLabel(route.options.length)}`)
       : '';
     const btn = stopButton({
       key: `${city.id}:hotel`,
@@ -576,7 +579,7 @@ function selectStop(cityId, type, itemId, fly = true) {
         if (rb) bounds.extend(rb);
       }
       route.geometry?.forEach(p => bounds.extend(L.latLng(p[0], p[1])));
-      travel = optionsHtml(`Как добраться от ${route.fromTitle}`, route.options, route.distance);
+      travel = optionsHtml(`Как добраться от ${route.fromTitle}`, route.options, route.distance, route.booked || '');
       routeLine = `Маршрут: ${route.fromTitle} → отель · ${route.distance}`;
     }
     if (hub) {
