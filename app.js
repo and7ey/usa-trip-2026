@@ -81,6 +81,7 @@ const transferModeInfo = transferId => {
   const item = itemById.get(transferId);
   return modeInfo(item);
 };
+const transferBaggage = transferId => itemById.get(transferId)?.baggage || '';
 
 const linksHtml = links => {
   if (!Array.isArray(links) || !links.length) return '';
@@ -556,6 +557,7 @@ function selectStop(cityId, type, itemId, fly = true) {
       title: hub.title,
       time: hub.time || '',
       desc: hub.description || '',
+      baggage: transferBaggage(hub.transferId),
       routeLine: hub.code ? `Код: ${hub.code}` : ''
     });
     return;
@@ -667,6 +669,7 @@ function selectStop(cityId, type, itemId, fly = true) {
       title: hub.title,
       time: hub.time || '',
       desc: hub.description || '',
+      baggage: transferBaggage(hub.transferId),
       routeLine,
       travel
     });
