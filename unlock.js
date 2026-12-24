@@ -56,7 +56,7 @@ const bytesToB64 = bytes => {
 
 async function getEnvelope() {
   if (envelope) return envelope;
-  const response = await fetch('payload.enc?v=be6f603c22e3', { cache: 'no-store' });
+  const response = await fetch('payload.enc?v=5cff3602d9f0', { cache: 'no-store' });
   if (!response.ok) throw Error('Не удалось загрузить защищённые данные');
   envelope = await response.json();
   if (envelope?.v !== 1) throw Error('Неизвестный формат данных');
