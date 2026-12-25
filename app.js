@@ -1,26 +1,177 @@
-// Интерфейс маршрута: двухуровневый список слева, карта справа.
-// Данные приходят только после расшифровки payload.enc (window.__TRIP__).
+// Trip UI: two-level list on the left, map on the right.
+// Data arrives only after payload.enc is decrypted (window.__TRIP__).
+const LANG_KEY = 'trip-lang';
+const LANG = (() => {
+  try { return localStorage.getItem(LANG_KEY) === 'en' ? 'en' : 'ru'; } catch { return 'ru'; }
+})();
+document.documentElement.lang = LANG;
+
+const UI = {
+  ru: {
+    eyebrow: 'Личный маршрут',
+    defaultTitle: 'Личный маршрут',
+    updated: d => `Обновлено ${d}`,
+    loadError: 'Не удалось прочитать данные маршрута.',
+    noJourney: 'В данных нет структуры городов и маршрутов.',
+    mapLoadError: 'Не удалось загрузить библиотеку карты.',
+    modeFlight: 'Самолёт', modeTrain: 'Поезд', modeBus: 'Автобус', modeSight: 'Событие', modeHotel: 'Отель',
+    alternates: 'Запасные варианты',
+    distance: 'Расстояние',
+    openIway: 'iWay — открыть', openIwayOrder: 'iWay — открыть заказ',
+    needToOrder: 'Необходимо заказать', needToOrderLower: 'необходимо заказать',
+    noHotel: 'без отеля',
+    arrival: 'Прилёт', departure: 'Выезд', smallFlight: 'самолёт', smallTrain: 'поезд',
+    hotel: 'Отель', hotelLower: 'отель', event: 'Событие',
+    fromHotel: 'От отеля', from: 'От',
+    attractions: 'Достопримечательности', timeFromHotel: 'время от отеля',
+    order: 'Заказать', transfer: 'Трансфер', transferLower: 'трансфер',
+    lounge: 'Бизнес-зал', noLounge: 'Без зала', loungeLower: 'Бизнес-зал',
+    loungeAvailable: 'Есть бизнес-зал', noSuitableLounge: 'Нет подходящего зала',
+    metroPasses: 'Метро и проездные', metroPassesLower: 'метро и проездные',
+    booked: 'Заказан',
+    iwayOrderTerms: 'iWay — открыть заказ / условия',
+    price: 'цена', access: 'Доступ', officialSite: 'Официальный сайт',
+    payment: 'Оплата', fare: 'Стоимость', whatToDo: 'Что делать',
+    routeKicker: 'переезд',
+    arrivalLower: 'прибытие', departureLower: 'выезд', attractionLower: 'достопримечательность',
+    start: 'Начало', end: 'Конец', finish: 'Финиш',
+    howToGetFrom: title => `Как добраться от ${title}`,
+    howToGetFromHotel: 'Как добраться от отеля',
+    routeLabel: 'Маршрут', code: 'Код',
+    allRoute: 'Весь маршрут',
+    legendPoint: 'точка', legendHotel: 'отель', legendSight: 'событие',
+    legendFlight: 'самолёт', legendTrain: 'поезд', legendBus: 'автобус',
+    sidebarAria: 'Даты и события', listAria: 'Города и маршруты поездки', mapAria: 'Карта'
+  },
+  en: {
+    eyebrow: 'Personal itinerary',
+    defaultTitle: 'Personal itinerary',
+    updated: d => `Updated ${d}`,
+    loadError: 'Could not read the trip data.',
+    noJourney: 'No city or route structure in the data.',
+    mapLoadError: 'Could not load the map library.',
+    modeFlight: 'Flight', modeTrain: 'Train', modeBus: 'Bus', modeSight: 'Event', modeHotel: 'Hotel',
+    alternates: 'Backup options',
+    distance: 'Distance',
+    openIway: 'iWay — open', openIwayOrder: 'iWay — open order',
+    needToOrder: 'Needs to be ordered', needToOrderLower: 'needs to be ordered',
+    noHotel: 'no hotel',
+    arrival: 'Arrival', departure: 'Departure', smallFlight: 'flight', smallTrain: 'train',
+    hotel: 'Hotel', hotelLower: 'hotel', event: 'Event',
+    fromHotel: 'From hotel', from: 'From',
+    attractions: 'Attractions', timeFromHotel: 'time from hotel',
+    order: 'Order', transfer: 'Transfer', transferLower: 'transfer',
+    lounge: 'Lounge', noLounge: 'No lounge', loungeLower: 'Lounge',
+    loungeAvailable: 'Lounge available', noSuitableLounge: 'No suitable lounge',
+    metroPasses: 'Metro & transit passes', metroPassesLower: 'metro & transit passes',
+    booked: 'Booked',
+    iwayOrderTerms: 'iWay — open order / terms',
+    price: 'price', access: 'Access', officialSite: 'Official website',
+    payment: 'Payment', fare: 'Fare', whatToDo: 'What to do',
+    routeKicker: 'travel',
+    arrivalLower: 'arrival', departureLower: 'departure', attractionLower: 'attraction',
+    start: 'Start', end: 'End', finish: 'Finish',
+    howToGetFrom: title => `How to get there from ${title}`,
+    howToGetFromHotel: 'How to get there from the hotel',
+    routeLabel: 'Route', code: 'Code',
+    allRoute: 'Whole route',
+    legendPoint: 'point', legendHotel: 'hotel', legendSight: 'event',
+    legendFlight: 'flight', legendTrain: 'train', legendBus: 'bus',
+    sidebarAria: 'Dates and events', listAria: 'Trip cities and routes', mapAria: 'Map'
+  }
+};
+const T = UI[LANG];
+
+function localizeData(base, en) {
+  if (!en) return base;
+  const out = typeof structuredClone === 'function' ? structuredClone(base) : JSON.parse(JSON.stringify(base));
+  if (en.meta) Object.assign(out.meta || (out.meta = {}), en.meta);
+  const itemEn = en.items || {};
+  for (const item of out.items || []) {
+    const tr = itemEn[item.id];
+    if (!tr) continue;
+    const { linkLabels, mapText, ...fields } = tr;
+    Object.assign(item, fields);
+    if (Array.isArray(linkLabels) && Array.isArray(item.links)) {
+      item.links = item.links.map((link, i) => ({ ...link, label: linkLabels[i] ?? link.label }));
+    }
+    if (mapText && item.map) Object.assign(item.map, mapText);
+  }
+  const cityEn = en.cities || {};
+  for (const city of out.journey?.cities || []) {
+    const tr = cityEn[city.id];
+    if (!tr) continue;
+    for (const key of ['name', 'note', 'dates', 'stayNote']) {
+      if (key in tr) city[key] = tr[key];
+    }
+    if (tr.arrival && city.arrival) Object.assign(city.arrival, tr.arrival);
+    if (tr.departure && city.departure) Object.assign(city.departure, tr.departure);
+    if (tr.departureRoute && city.departure?.route) {
+      const r = tr.departureRoute;
+      for (const key of ['fromTitle', 'distance', 'needsBooking', 'bookingNote']) {
+        if (key in r) city.departure.route[key] = r[key];
+      }
+      if (r.options) city.departure.route.options = r.options;
+    }
+    if (tr.hotel?.route && city.hotel?.route) {
+      const r = tr.hotel.route;
+      for (const key of ['fromTitle', 'distance', 'booked', 'bookingNote', 'needsBooking']) {
+        if (key in r) city.hotel.route[key] = r[key];
+      }
+      if (r.options) city.hotel.route.options = r.options;
+    }
+    if (tr.attractions) {
+      for (const attraction of city.attractions || []) {
+        const at = tr.attractions[attraction.itemId];
+        if (at?.fromHotel && attraction.fromHotel) Object.assign(attraction.fromHotel, at.fromHotel);
+      }
+    }
+  }
+  if (en.transfers) {
+    for (const tr of out.transfers || []) {
+      const o = en.transfers[tr.id];
+      if (o) Object.assign(tr, o);
+    }
+  }
+  if (en.transit) {
+    if (en.transit.note && out.transit) out.transit.note = en.transit.note;
+    for (const row of out.transit?.items || []) {
+      const o = en.transit.items?.[row.cityId];
+      if (o) Object.assign(row, o);
+    }
+  }
+  if (en.lounges) {
+    if (en.lounges.note && out.lounges) out.lounges.note = en.lounges.note;
+    for (const row of out.lounges?.items || []) {
+      const o = en.lounges.items?.[row.id];
+      if (o) Object.assign(row, o);
+    }
+  }
+  return out;
+}
+
 const loading = document.getElementById('loading');
-const data = window.__TRIP__;
+const rawData = window.__TRIP__;
+const data = localizeData(rawData, LANG === 'en' ? rawData?.en : null);
 
 if (!data || !Array.isArray(data.items)) {
-  if (loading) loading.textContent = 'Не удалось прочитать данные маршрута.';
+  if (loading) loading.textContent = T.loadError;
   throw new Error('Trip payload is missing');
 }
 
 if (loading) loading.remove();
 
 if (!data.journey || !Array.isArray(data.journey.cities) || !Array.isArray(data.journey.flow)) {
-  document.getElementById('journey-list').innerHTML = '<p class="empty-filter">В данных нет структуры городов и маршрутов.</p>';
+  document.getElementById('journey-list').innerHTML = `<p class="empty-filter">${T.noJourney}</p>`;
   throw new Error('Journey structure is missing');
 }
 
 const MODES = {
-  flight: { label: 'Самолёт', color: '#2563eb', badge: 'badge-flight' },
-  train: { label: 'Поезд', color: '#047857', badge: 'badge-train' },
-  bus: { label: 'Автобус', color: '#c2410c', badge: 'badge-bus' },
-  sight: { label: 'Событие', color: '#7c3aed', badge: 'badge-sight' },
-  hotel: { label: 'Отель', color: '#be185d', badge: 'badge-hotel' }
+  flight: { key: 'flight', label: T.modeFlight, color: '#2563eb', badge: 'badge-flight' },
+  train: { key: 'train', label: T.modeTrain, color: '#047857', badge: 'badge-train' },
+  bus: { key: 'bus', label: T.modeBus, color: '#c2410c', badge: 'badge-bus' },
+  sight: { key: 'sight', label: T.modeSight, color: '#7c3aed', badge: 'badge-sight' },
+  hotel: { key: 'hotel', label: T.modeHotel, color: '#be185d', badge: 'badge-hotel' }
 };
 
 const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -44,9 +195,9 @@ const els = {
 };
 
 if (data.meta) {
-  els.title.textContent = data.meta.title || 'Личный маршрут';
+  els.title.textContent = data.meta.title || T.defaultTitle;
   els.subtitle.textContent = data.meta.subtitle || '';
-  els.updated.textContent = data.meta.updated ? `Обновлено ${data.meta.updated}` : '';
+  els.updated.textContent = data.meta.updated ? T.updated(data.meta.updated) : '';
   if (data.meta.title) document.title = data.meta.title;
 }
 
@@ -57,6 +208,27 @@ const escapeHtml = value => String(value ?? '')
   .replace(/"/g, '&quot;')
   .replace(/'/g, '&#39;');
 
+const eyebrow = document.querySelector('.eyebrow');
+if (eyebrow) eyebrow.textContent = T.eyebrow;
+const mapReset = document.getElementById('map-reset');
+if (mapReset) mapReset.textContent = T.allRoute;
+const sidebar = document.querySelector('.sidebar');
+if (sidebar) sidebar.setAttribute('aria-label', T.sidebarAria);
+if (els.list) els.list.setAttribute('aria-label', T.listAria);
+const mapPane = document.querySelector('.map-pane');
+if (mapPane) mapPane.setAttribute('aria-label', T.mapAria);
+const mapLegend = document.querySelector('.map-legend');
+if (mapLegend) {
+  mapLegend.innerHTML = [
+    ['legend-dot', 'legendPoint'],
+    ['legend-dot hotel', 'legendHotel'],
+    ['legend-dot sight', 'legendSight'],
+    ['legend-line flight', 'legendFlight'],
+    ['legend-line train', 'legendTrain'],
+    ['legend-line bus', 'legendBus']
+  ].map(([cls, key]) => `<span><i class="${cls}"></i>${escapeHtml(T[key])}</span>`).join('');
+}
+
 const plural = (n, one, few, many) => {
   const n10 = n % 10;
   const n100 = n % 100;
@@ -64,8 +236,8 @@ const plural = (n, one, few, many) => {
   if (n10 >= 2 && n10 <= 4 && (n100 < 12 || n100 > 14)) return `${n} ${few}`;
   return `${n} ${many}`;
 };
-const places = n => plural(n, 'место', 'места', 'мест');
-const optionsLabel = n => plural(n, 'вариант', 'варианта', 'вариантов');
+const places = n => LANG === 'en' ? `${n} ${n === 1 ? 'place' : 'places'}` : plural(n, 'место', 'места', 'мест');
+const optionsLabel = n => LANG === 'en' ? `${n} ${n === 1 ? 'option' : 'options'}` : plural(n, 'вариант', 'варианта', 'вариантов');
 
 const itemById = new Map(data.items.map(item => [item.id, item]));
 const cityById = new Map(data.journey.cities.map(city => [city.id, city]));
@@ -99,8 +271,8 @@ const optionsHtml = (title, options, distance, state = {}) => {
   const url = state.bookingUrl || '';
   if (!hasOptions && !booked && !needs) return '';
   const rows = hasOptions ? `
-      <div class="travel-head">${escapeHtml((booked || needs) ? 'Запасные варианты' : title)}</div>
-      ${distance ? `<div class="route-distance">Расстояние: ${escapeHtml(distance)}</div>` : ''}
+      <div class="travel-head">${escapeHtml((booked || needs) ? T.alternates : title)}</div>
+      ${distance ? `<div class="route-distance">${escapeHtml(T.distance)}: ${escapeHtml(distance)}</div>` : ''}
       <ul>
         ${options.map(row => `
           <li>
@@ -116,12 +288,12 @@ const optionsHtml = (title, options, distance, state = {}) => {
       ${booked ? `<div class="route-booked">
         <strong>✓ ${escapeHtml(booked)}</strong>
         ${note ? `<span>${escapeHtml(note)}</span>` : ''}
-        ${url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">iWay — открыть</a>` : ''}
+        ${url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(T.openIway)}</a>` : ''}
       </div>` : ''}
       ${needs ? `<div class="route-booking-needed">
-        <strong>⚠ Необходимо заказать</strong>
+        <strong>⚠ ${escapeHtml(T.needToOrder)}</strong>
         ${note ? `<span>${escapeHtml(note)}</span>` : ''}
-        ${url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">iWay — открыть заказ</a>` : ''}
+        ${url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(T.openIwayOrder)}</a>` : ''}
       </div>` : ''}
       ${rows}
     </div>`;
@@ -164,7 +336,7 @@ function buildCity(city) {
   toggle.setAttribute('aria-expanded', 'false');
   const summaryBits = [];
   if (!city.hotel) {
-    summaryBits.push(city.stayNote || 'без отеля');
+    summaryBits.push(city.stayNote || T.noHotel);
   } else if (city.attractions.length) {
     summaryBits.push(places(city.attractions.length));
   }
@@ -189,7 +361,7 @@ function buildCity(city) {
       key,
       kind: 'arrival',
       title: city.arrival.title,
-      badge: `Прилёт${m.label === 'Самолёт' ? ' · самолёт' : m.label === 'Поезд' ? ' · поезд' : ''}`,
+      badge: `${T.arrival}${m.key === 'flight' ? ` · ${T.smallFlight}` : m.key === 'train' ? ` · ${T.smallTrain}` : ''}`,
       badgeClass: m.badge,
       when: city.arrival.time || '',
       meta: city.arrival.code || ''
@@ -205,14 +377,14 @@ function buildCity(city) {
       ? (route.booked
         ? `${route.booked} · ${route.distance}`
         : (route.needsBooking
-          ? `⚠ Необходимо заказать · ${route.distance}`
-          : `От ${route.fromTitle}: ${route.distance} · ${optionsLabel(route.options.length)}`))
+          ? `⚠ ${T.needToOrder} · ${route.distance}`
+          : `${T.from} ${route.fromTitle}: ${route.distance} · ${optionsLabel(route.options.length)}`))
       : '';
     const btn = stopButton({
       key: `${city.id}:hotel`,
       kind: 'hotel',
       title: item.title,
-      badge: 'Отель',
+      badge: T.hotel,
       badgeClass: 'badge-hotel',
       when: item.time || '',
       fromLine
@@ -227,8 +399,8 @@ function buildCity(city) {
     const btn = stopButton({
       key,
       kind: 'transit',
-      title: transitRow.badge || 'Метро и проездные',
-      badge: 'Метро и проездные',
+      title: transitRow.badge || T.metroPasses,
+      badge: T.metroPasses,
       badgeClass: 'badge-transit',
       fromLine: transitRow.brief || transitRow.fare || ''
     });
@@ -239,7 +411,7 @@ function buildCity(city) {
   if (city.attractions.length) {
     const label = document.createElement('div');
     label.className = 'stop-group-label';
-    label.innerHTML = '<span>Достопримечательности</span><span>время от отеля</span>';
+    label.innerHTML = `<span>${escapeHtml(T.attractions)}</span><span>${escapeHtml(T.timeFromHotel)}</span>`;
     body.append(label);
 
     for (const attraction of city.attractions) {
@@ -251,10 +423,10 @@ function buildCity(city) {
         key,
         kind: 'sight',
         title: item.title,
-        badge: 'Событие',
+        badge: T.event,
         badgeClass: 'badge-sight',
         when: `${item.date || ''}${item.time ? ` · ${item.time}` : ''}`,
-        fromLine: `От отеля: ${fh.time} · ${fh.mode}${fh.distance ? ` · ${fh.distance}` : ''}`
+        fromLine: `${T.fromHotel}: ${fh.time} · ${fh.mode}${fh.distance ? ` · ${fh.distance}` : ''}`
       });
       btn.addEventListener('click', () => selectStop(city.id, 'attraction', attraction.itemId, true));
       body.append(btn);
@@ -269,13 +441,13 @@ function buildCity(city) {
       key,
       kind: 'departure',
       title: city.departure.title,
-      badge: `Выезд${m.label === 'Самолёт' ? ' · самолёт' : m.label === 'Поезд' ? ' · поезд' : ''}`,
+      badge: `${T.departure}${m.key === 'flight' ? ` · ${T.smallFlight}` : m.key === 'train' ? ` · ${T.smallTrain}` : ''}`,
       badgeClass: m.badge,
       when: city.departure.time || '',
       fromLine: route
         ? (route.needsBooking
-          ? `⚠ Необходимо заказать · ${route.distance}`
-          : (route.booked ? `${route.booked} · ${route.distance}` : `От отеля: ${route.distance} · ${optionsLabel(route.options.length)}`))
+          ? `⚠ ${T.needToOrder} · ${route.distance}`
+          : (route.booked ? `${route.booked} · ${route.distance}` : `${T.from} ${T.hotelLower}: ${route.distance} · ${optionsLabel(route.options.length)}`))
         : '',
       meta: city.departure.code || ''
     });
@@ -328,10 +500,10 @@ function buildTransferRow(tr) {
   button.dataset.key = `transfer:${tr.id}`;
   const sub = [tr.date, tr.provider, tr.price].filter(Boolean).join(' · ');
   button.innerHTML = `
-    <span class="extra-badge badge ${needs ? 'badge-warn' : 'badge-train'}">${escapeHtml(needs ? 'Заказать' : 'Трансфер')}</span>
+    <span class="extra-badge badge ${needs ? 'badge-warn' : 'badge-train'}">${escapeHtml(needs ? T.order : T.transfer)}</span>
     <span class="route-main">
       <span class="extra-title">${escapeHtml(tr.route)}</span>
-      <span class="route-time">${escapeHtml(sub)}${needs ? ' · необходимо заказать' : ''}</span>
+      <span class="route-time">${escapeHtml(sub)}${needs ? ` · ${T.needToOrderLower}` : ''}</span>
     </span>
     <span class="route-pin" aria-hidden="true">◎</span>`;
   button.addEventListener('click', () => selectTransfer(tr.id, true));
@@ -345,10 +517,10 @@ function buildLoungeRow(rowData) {
   button.className = `j-extra j-lounge ${available ? 'is-available' : 'is-none'}`;
   button.dataset.key = `lounge:${rowData.id}`;
   button.innerHTML = `
-    <span class="extra-badge badge ${available ? 'badge-lounge' : 'badge-lounge-none'}">${escapeHtml(available ? 'Бизнес-зал' : 'Без зала')}</span>
+    <span class="extra-badge badge ${available ? 'badge-lounge' : 'badge-lounge-none'}">${escapeHtml(available ? T.lounge : T.noLounge)}</span>
     <span class="route-main">
       <span class="extra-title">${escapeHtml(rowData.place)}</span>
-      <span class="route-time">${escapeHtml(available ? (rowData.name || 'Есть бизнес-зал') : (rowData.statusLabel || 'Нет подходящего зала'))}</span>
+      <span class="route-time">${escapeHtml(available ? (rowData.name || T.loungeAvailable) : (rowData.statusLabel || T.noSuitableLounge))}</span>
     </span>
     <span class="route-pin" aria-hidden="true">◎</span>`;
   button.addEventListener('click', () => selectLounge(rowData.id, true));
@@ -400,7 +572,7 @@ function revealNode(node) {
 // ── Карта ─────────────────────────────────────────────────
 
 if (!window.L) {
-  document.getElementById('map').innerHTML = '<div style="padding:24px;color:#526071">Не удалось загрузить библиотеку карты.</div>';
+  document.getElementById('map').innerHTML = `<div style="padding:24px;color:#526071">${escapeHtml(T.mapLoadError)}</div>`;
   throw new Error('Leaflet is not loaded');
 }
 
@@ -585,12 +757,12 @@ function selectTransfer(id) {
   resetMapForInfo();
   const needs = tr.status === 'needs-order';
   setCard({
-    kicker: `${tr.date || ''} · трансфер`,
+    kicker: `${tr.date || ''} · ${T.transferLower}`,
     title: tr.route,
-    time: tr.statusLabel || (needs ? 'Необходимо заказать' : 'Заказан'),
+    time: tr.statusLabel || (needs ? T.needToOrder : T.booked),
     desc: tr.note || '',
-    links: tr.url ? [{ label: 'iWay — открыть заказ / условия', url: tr.url }] : [],
-    routeLine: [tr.provider, tr.price ? `цена: ${tr.price}` : ''].filter(Boolean).join(' · ')
+    links: tr.url ? [{ label: T.iwayOrderTerms, url: tr.url }] : [],
+    routeLine: [tr.provider, tr.price ? `${T.price}: ${tr.price}` : ''].filter(Boolean).join(' · ')
   });
 }
 
@@ -605,11 +777,11 @@ function selectLounge(id) {
     row.detail || ''
   ].filter(Boolean).join(' · ');
   setCard({
-    kicker: 'Бизнес-зал',
+    kicker: T.lounge,
     title: row.place,
     time: row.statusLabel || '',
     desc: block,
-    routeLine: row.programs && row.programs !== '—' ? `Доступ: ${row.programs}` : ''
+    routeLine: row.programs && row.programs !== '—' ? `${T.access}: ${row.programs}` : ''
   });
 }
 
@@ -619,15 +791,15 @@ function selectTransit(cityId) {
   const city = cityById.get(cityId);
   setSelectedKey(`${cityId}:transit`);
   resetMapForInfo();
-  const links = row.link && row.link.url ? [{ label: row.link.label || 'Официальный сайт', url: row.link.url }] : [];
-  const travel = optionsHtml('Подробно', [
-    { mode: 'Оплата', detail: row.payment },
-    { mode: 'Стоимость', detail: row.fare },
-    { mode: 'Что делать', detail: row.recommendation }
+  const links = row.link && row.link.url ? [{ label: row.link.label || T.officialSite, url: row.link.url }] : [];
+  const travel = optionsHtml(T.whatToDo, [
+    { mode: T.payment, detail: row.payment },
+    { mode: T.fare, detail: row.fare },
+    { mode: T.whatToDo, detail: row.recommendation }
   ], '');
   setCard({
-    kicker: `${city?.name || row.city || ''} · метро и проездные`,
-    title: row.badge || 'Метро и проездные',
+    kicker: `${city?.name || row.city || ''} · ${T.metroPassesLower}`,
+    title: row.badge || T.metroPasses,
     time: '',
     desc: row.summary || '',
     links,
@@ -644,7 +816,7 @@ function selectRoute(itemId, fly = true) {
   const info = modeInfo(item);
   const kicker = [item.date, item.weekday, item.city].filter(Boolean).join(' · ');
   setCard({
-    kicker: `${kicker} · переезд`,
+    kicker: `${kicker} · ${T.routeKicker}`,
     title: item.title,
     time: item.time || '',
     desc: item.description || '',
@@ -675,8 +847,8 @@ function selectRoute(itemId, fly = true) {
 
     coords.forEach((latLng, index) => {
       const tooltip = index === 0
-        ? (mapInfo.from || 'Начало')
-        : (index === coords.length - 1 ? (mapInfo.to || 'Конец') : '');
+        ? (mapInfo.from || T.start)
+        : (index === coords.length - 1 ? (mapInfo.to || T.end) : '');
       const marker = L.marker(latLng, {
         icon: markerIcon(color, 'is-endpoint'),
         title: tooltip || undefined
@@ -685,7 +857,7 @@ function selectRoute(itemId, fly = true) {
     });
 
     els.cardRoute.hidden = false;
-    els.cardRoute.textContent = `${mapInfo.from || 'Начало'} → ${mapInfo.to || 'Финиш'} · ${info.label.toLowerCase()}`;
+    els.cardRoute.textContent = `${mapInfo.from || T.start} → ${mapInfo.to || T.finish} · ${info.label.toLowerCase()}`;
     fitBounds(routeBounds, mapInfo.mode === 'flight' ? 5 : 8, fly);
   }
 }
@@ -707,12 +879,12 @@ function selectStop(cityId, type, itemId, fly = true) {
     addPoint(hub.coords, info.color, { extraClass: 'is-endpoint', tooltip: hub.title, z: 400 });
     map.setView(L.latLng(hub.coords[0], hub.coords[1]), 13, { animate: fly && !reducedMotion });
     setCard({
-      kicker: `${city.name}${city.dates ? ` · ${city.dates}` : ''} · прибытие`,
+      kicker: `${city.name}${city.dates ? ` · ${city.dates}` : ''} · ${T.arrivalLower}`,
       title: hub.title,
       time: hub.time || '',
       desc: hub.description || '',
       baggage: transferBaggage(hub.transferId),
-      routeLine: hub.code ? `Код: ${hub.code}` : ''
+      routeLine: hub.code ? `${T.code}: ${hub.code}` : ''
     });
     return;
   }
@@ -730,13 +902,13 @@ function selectStop(cityId, type, itemId, fly = true) {
         if (rb) bounds.extend(rb);
       }
       route.geometry?.forEach(p => bounds.extend(L.latLng(p[0], p[1])));
-      travel = optionsHtml(`Как добраться от ${route.fromTitle}`, route.options, route.distance, {
+      travel = optionsHtml(T.howToGetFrom(route.fromTitle), route.options, route.distance, {
         booked: route.booked || '',
         needsBooking: route.needsBooking,
         bookingNote: route.bookingNote || '',
         bookingUrl: route.bookingUrl || ''
       });
-      routeLine = `Маршрут: ${route.fromTitle} → отель · ${route.distance}`;
+      routeLine = `${T.routeLabel}: ${route.fromTitle} → ${T.hotelLower} · ${route.distance}`;
     }
     if (hub) {
       const info = transferModeInfo(hub.transferId);
@@ -749,7 +921,7 @@ function selectStop(cityId, type, itemId, fly = true) {
     }
 
     setCard({
-      kicker: `${city.name}${city.dates ? ` · ${city.dates}` : ''} · отель`,
+      kicker: `${city.name}${city.dates ? ` · ${city.dates}` : ''} · ${T.hotelLower}`,
       title: hotelItem.title,
       time: hotelItem.time || '',
       desc: hotelItem.description || '',
@@ -787,13 +959,13 @@ function selectStop(cityId, type, itemId, fly = true) {
     }
 
     setCard({
-      kicker: `${city.name} · ${item.date || ''} · достопримечательность`,
+      kicker: `${city.name} · ${item.date || ''} · ${T.attractionLower}`,
       title: item.title,
       time: `${item.date || ''}${item.time ? ` · ${item.time}` : ''}`,
       desc: item.description || '',
       links: item.links || [],
-      routeLine: `От отеля: ${fh.time}${fh.distance ? ` · ${fh.distance}` : ''}`,
-      travel: optionsHtml('Как добраться от отеля', [{ mode: fh.mode, time: fh.time, detail: fh.detail }], fh.distance)
+      routeLine: `${T.fromHotel}: ${fh.time}${fh.distance ? ` · ${fh.distance}` : ''}`,
+      travel: optionsHtml(T.howToGetFromHotel, [{ mode: fh.mode, time: fh.time, detail: fh.detail }], fh.distance)
     });
     if (bounds.isValid()) fitBounds(bounds, 13, fly);
     return;
@@ -817,19 +989,19 @@ function selectStop(cityId, type, itemId, fly = true) {
         if (rb) bounds.extend(rb);
       }
       route.geometry?.forEach(p => bounds.extend(L.latLng(p[0], p[1])));
-      travel = optionsHtml('Как добраться от отеля', route.options, route.distance, {
+      travel = optionsHtml(T.howToGetFromHotel, route.options, route.distance, {
         booked: route.booked || '',
         needsBooking: route.needsBooking,
         bookingNote: route.bookingNote || '',
         bookingUrl: route.bookingUrl || ''
       });
-      routeLine = `Маршрут: отель → ${hub.title} · ${route.distance}`;
+      routeLine = `${T.routeLabel}: ${T.hotelLower} → ${hub.title} · ${route.distance}`;
     }
     addPoint(hub.coords, info.color, { extraClass: 'is-endpoint', tooltip: hub.title, z: 400 });
     bounds.extend(L.latLng(hub.coords[0], hub.coords[1]));
 
     setCard({
-      kicker: `${city.name}${city.dates ? ` · ${city.dates}` : ''} · выезд`,
+      kicker: `${city.name}${city.dates ? ` · ${city.dates}` : ''} · ${T.departureLower}`,
       title: hub.title,
       time: hub.time || '',
       desc: hub.description || '',
@@ -845,7 +1017,6 @@ els.reset.addEventListener('click', showOverview);
 
 buildOverview();
 
-const mapPane = document.querySelector('.map-pane');
 if (window.ResizeObserver && mapPane) {
   new ResizeObserver(() => map.invalidateSize({ animate: false })).observe(mapPane);
 }

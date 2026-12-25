@@ -1,5 +1,5 @@
 // Офлайн-кэш оболочки сайта и загруженных тайлов карты.
-const SHELL_CACHE = 'usa-trip-shell-v1';
+const SHELL_CACHE = 'usa-trip-shell-v2';
 const TILE_CACHE = 'usa-trip-tiles-v1';
 const SHELL_ASSETS = [
   './',
