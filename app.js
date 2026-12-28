@@ -41,7 +41,9 @@ const UI = {
     allRoute: 'Весь маршрут',
     legendPoint: 'точка', legendHotel: 'отель', legendSight: 'событие',
     legendFlight: 'самолёт', legendTrain: 'поезд', legendBus: 'автобус',
-    sidebarAria: 'Даты и события', listAria: 'Города и маршруты поездки', mapAria: 'Карта'
+    sidebarAria: 'Даты и события', listAria: 'Города и маршруты поездки', mapAria: 'Карта',
+    archive: 'Архив', archiveHint: 'Долгое нажатие — вернуть',
+    longPressHint: 'Долгое нажатие на раздел — в архив / вернуть'
   },
   en: {
     eyebrow: 'Personal itinerary',
@@ -77,7 +79,9 @@ const UI = {
     allRoute: 'Whole route',
     legendPoint: 'point', legendHotel: 'hotel', legendSight: 'event',
     legendFlight: 'flight', legendTrain: 'train', legendBus: 'bus',
-    sidebarAria: 'Dates and events', listAria: 'Trip cities and routes', mapAria: 'Map'
+    sidebarAria: 'Dates and events', listAria: 'Trip cities and routes', mapAria: 'Map',
+    archive: 'Archive', archiveHint: 'Long press to restore',
+    longPressHint: 'Long press a section to archive / restore'
   }
 };
 const T = UI[LANG];
@@ -212,6 +216,8 @@ const eyebrow = document.querySelector('.eyebrow');
 if (eyebrow) eyebrow.textContent = T.eyebrow;
 const mapReset = document.getElementById('map-reset');
 if (mapReset) mapReset.textContent = T.allRoute;
+const longPressHint = document.getElementById('longpress-hint');
+if (longPressHint) longPressHint.textContent = T.longPressHint;
 const sidebar = document.querySelector('.sidebar');
 if (sidebar) sidebar.setAttribute('aria-label', T.sidebarAria);
 if (els.list) els.list.setAttribute('aria-label', T.listAria);
@@ -303,7 +309,22 @@ const optionsHtml = (title, options, distance, state = {}) => {
 
 const nodeByKey = new Map();
 const cityUi = new Map();
-const expandedCities = new Set();
+const CITY_STATE_KEY = 'trip-collapsed-cities';
+const cityIds = data.journey.cities.map(city => city.id);
+const readCollapsedCities = () => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CITY_STATE_KEY) || 'null');
+    return Array.isArray(raw) ? new Set(raw.filter(id => cityIds.includes(id))) : null;
+  } catch {
+    return null;
+  }
+};
+let collapsedCities = readCollapsedCities();
+const hasSavedCityState = !!collapsedCities;
+if (!collapsedCities) collapsedCities = new Set(cityIds);
+const saveCollapsedCities = () => {
+  try { localStorage.setItem(CITY_STATE_KEY, JSON.stringify([...collapsedCities])); } catch {}
+};
 let selectedKey = null;
 
 function stopButton({ key, kind, title, badge, badgeClass, when, fromLine, meta }) {
@@ -456,7 +477,7 @@ function buildCity(city) {
   }
 
   toggle.addEventListener('click', () => {
-    setCityExpanded(city.id, !expandedCities.has(city.id));
+    setCityExpanded(city.id, collapsedCities.has(city.id));
   });
 
   wrap.append(toggle, body);
@@ -464,15 +485,16 @@ function buildCity(city) {
   return wrap;
 }
 
-function setCityExpanded(cityId, open) {
+function setCityExpanded(cityId, open, persist = true) {
   const ui = cityUi.get(cityId);
   if (!ui) return;
-  if (open) expandedCities.add(cityId); else expandedCities.delete(cityId);
+  if (open) collapsedCities.delete(cityId); else collapsedCities.add(cityId);
   ui.wrap.classList.toggle('is-open', open);
   ui.toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
   ui.body.hidden = !open;
   const caret = ui.toggle.querySelector('.city-caret');
   if (caret) caret.textContent = open ? '▾' : '▸';
+  if (persist) saveCollapsedCities();
 }
 
 function buildRouteRow(item) {
@@ -527,37 +549,164 @@ function buildLoungeRow(rowData) {
   return button;
 }
 
+const ARCHIVE_KEY = 'trip-archived-sections';
+const readArchived = () => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(ARCHIVE_KEY) || '[]');
+    return new Set(Array.isArray(raw) ? raw : []);
+  } catch {
+    return new Set();
+  }
+};
+const archivedKeys = readArchived();
+const saveArchived = () => {
+  try { localStorage.setItem(ARCHIVE_KEY, JSON.stringify([...archivedKeys])); } catch {}
+};
+const sectionNodes = new Map();
+const orderedSectionKeys = [];
+
+const archiveSection = document.createElement('section');
+archiveSection.className = 'archive-section';
+archiveSection.hidden = true;
+archiveSection.innerHTML = `<div class="archive-head"><span class="archive-title">${escapeHtml(T.archive)}</span><span class="archive-note">${escapeHtml(T.archiveHint)}</span></div>`;
+const archiveList = document.createElement('div');
+archiveList.className = 'archive-list';
+archiveSection.append(archiveList);
+els.list.append(archiveSection);
+
+function refreshSections() {
+  for (const key of orderedSectionKeys) {
+    const node = sectionNodes.get(key);
+    if (!node) continue;
+    const archived = archivedKeys.has(key);
+    node.classList.toggle('is-archived', archived);
+    if (archived) archiveList.append(node);
+    else els.list.insertBefore(node, archiveSection);
+  }
+  const count = orderedSectionKeys.reduce((n, key) => n + (archivedKeys.has(key) ? 1 : 0), 0);
+  archiveSection.hidden = count === 0;
+}
+
+function selectedInsideSection(key) {
+  if (!selectedKey) return false;
+  const sep = key.indexOf(':');
+  if (sep < 0) return false;
+  const type = key.slice(0, sep);
+  const id = key.slice(sep + 1);
+  if (type === 'city') return selectedKey.startsWith(`${id}:`);
+  if (type === 'route') return selectedKey === `route:${id}`;
+  if (type === 'transfer') return selectedKey === `transfer:${id}`;
+  if (type === 'lounge') return selectedKey === `lounge:${id}`;
+  return false;
+}
+
+function toggleArchive(key) {
+  const node = sectionNodes.get(key);
+  if (!node) return;
+  const willArchive = !archivedKeys.has(key);
+  if (willArchive) archivedKeys.add(key); else archivedKeys.delete(key);
+  saveArchived();
+  if (willArchive && key.startsWith('city:')) {
+    const cityId = key.slice(5);
+    if (cityUi.has(cityId)) setCityExpanded(cityId, false);
+  }
+  if (willArchive && selectedInsideSection(key)) {
+    clearSelection();
+    showOverview();
+  }
+  refreshSections();
+  revealNode(node);
+}
+
+function attachLongPress(node, key) {
+  let timer = null;
+  let resetTimer = null;
+  let startX = 0;
+  let startY = 0;
+  let longFired = false;
+  const isHeaderTarget = target => {
+    if (!node.classList.contains('j-city')) return true;
+    return !!(target instanceof Element && target.closest('.city-toggle'));
+  };
+  const cancel = () => {
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+    }
+  };
+  node.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || !isHeaderTarget(event.target)) return;
+    cancel();
+    startX = event.clientX;
+    startY = event.clientY;
+    longFired = false;
+    timer = setTimeout(() => {
+      timer = null;
+      longFired = true;
+      if (resetTimer) clearTimeout(resetTimer);
+      resetTimer = setTimeout(() => { longFired = false; }, 700);
+      toggleArchive(key);
+    }, 600);
+  });
+  node.addEventListener('pointermove', event => {
+    if (!timer) return;
+    if (Math.hypot(event.clientX - startX, event.clientY - startY) > 10) cancel();
+  });
+  node.addEventListener('pointerup', cancel);
+  node.addEventListener('pointercancel', cancel);
+  node.addEventListener('pointerleave', cancel);
+  node.addEventListener('contextmenu', event => {
+    if (isHeaderTarget(event.target)) event.preventDefault();
+  });
+  node.addEventListener('click', event => {
+    if (!longFired) return;
+    longFired = false;
+    if (resetTimer) clearTimeout(resetTimer);
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
+}
+
 for (const entry of data.journey.flow) {
+  let node = null;
+  let sectionKey = '';
   if (entry.type === 'city') {
     const city = cityById.get(entry.cityId);
     if (!city) continue;
-    const section = buildCity(city);
-    els.list.append(section);
-    const sectionNodes = section.querySelectorAll('[data-key]');
-    sectionNodes.forEach(node => nodeByKey.set(node.dataset.key, node));
+    node = buildCity(city);
+    sectionKey = `city:${city.id}`;
+    node.querySelectorAll('[data-key]').forEach(stop => nodeByKey.set(stop.dataset.key, stop));
   } else if (entry.type === 'route') {
     const item = itemById.get(entry.itemId);
     if (!item) continue;
-    const row = buildRouteRow(item);
-    els.list.append(row);
-    nodeByKey.set(row.dataset.key, row);
+    node = buildRouteRow(item);
+    sectionKey = `route:${item.id}`;
+    nodeByKey.set(node.dataset.key, node);
   } else if (entry.type === 'transfer') {
     const tr = transferById.get(entry.transferId);
     if (!tr) continue;
-    const row = buildTransferRow(tr);
-    els.list.append(row);
-    nodeByKey.set(row.dataset.key, row);
+    node = buildTransferRow(tr);
+    sectionKey = `transfer:${tr.id}`;
+    nodeByKey.set(node.dataset.key, node);
   } else if (entry.type === 'lounge') {
     const rowData = loungeById.get(entry.loungeId);
     if (!rowData) continue;
-    const row = buildLoungeRow(rowData);
-    els.list.append(row);
-    nodeByKey.set(row.dataset.key, row);
+    node = buildLoungeRow(rowData);
+    sectionKey = `lounge:${rowData.id}`;
+    nodeByKey.set(node.dataset.key, node);
   }
+  if (!node) continue;
+  node.dataset.sectionKey = sectionKey;
+  sectionNodes.set(sectionKey, node);
+  orderedSectionKeys.push(sectionKey);
+  attachLongPress(node, sectionKey);
 }
 
 const firstStay = data.journey.flow.find(e => e.type === 'city' && cityById.get(e.cityId)?.hotel);
-if (firstStay) setCityExpanded(firstStay.cityId, true);
+if (!hasSavedCityState && firstStay) collapsedCities.delete(firstStay.cityId);
+for (const city of data.journey.cities) setCityExpanded(city.id, !collapsedCities.has(city.id), false);
+saveCollapsedCities();
+refreshSections();
 
 
 function revealNode(node) {

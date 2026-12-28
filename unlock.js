@@ -128,7 +128,7 @@ const bytesToB64 = bytes => {
 
 async function getEnvelope() {
   if (envelope) return envelope;
-  const response = await fetch('payload.enc?v=81bd3ce33285', { cache: 'no-store' });
+  const response = await fetch('payload.enc?v=d19066a37552', { cache: 'no-store' });
   if (!response.ok) throw Error(S.loadingError);
   envelope = await response.json();
   if (envelope?.v !== 1) throw Error(S.formatError);
@@ -169,7 +169,7 @@ function boot(payload) {
   const text = document.createElement('p');
   text.textContent = S.building;
   loading.append(mark, text);
-  return import('./app.js?v=e303b7d3ca42');
+  return import('./app.js?v=adcdc9741ab4');
 }
 
 function showError(message) {
