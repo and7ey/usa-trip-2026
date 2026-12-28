@@ -1,13 +1,17 @@
 // Офлайн-кэш оболочки сайта и загруженных тайлов карты.
-const SHELL_CACHE = 'usa-trip-shell-v2';
+const SHELL_CACHE = 'usa-trip-shell-v3';
 const TILE_CACHE = 'usa-trip-tiles-v1';
 const SHELL_ASSETS = [
   './',
   './index.html',
+  './manifest.webmanifest',
   './unlock.js',
   './app.js',
   './styles.css',
   './payload.enc',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/apple-touch-icon.png',
   './vendor/leaflet/leaflet.js',
   './vendor/leaflet/leaflet.css'
 ];
