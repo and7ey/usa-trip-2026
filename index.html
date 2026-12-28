@@ -14,13 +14,16 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f5f8b'/%3E%3Cpath d='M16 7c-3 0-5.5 2.4-5.5 5.4 0 4.1 5.5 10.6 5.5 10.6s5.5-6.5 5.5-10.6C21.5 9.4 19 7 16 7Zm0 7.6a2.2 2.2 0 1 1 0-4.4 2.2 2.2 0 0 1 0 4.4Z' fill='white'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
-  <link rel="stylesheet" href="styles.css?v=9fe8751988fa">
+  <link rel="stylesheet" href="styles.css?v=6abc5467cca8">
 </head>
 <body>
   <div class="app-shell">
     <aside class="sidebar" aria-label="Даты и события">
       <header class="sidebar-head">
-        <button type="button" class="lang-switch" id="lang-switch" aria-label="Switch language">EN</button>
+        <div class="head-actions">
+          <button type="button" class="map-switch" id="map-switch" aria-controls="map-pane" aria-expanded="true">Скрыть карту</button>
+          <button type="button" class="lang-switch" id="lang-switch" aria-label="Switch language">EN</button>
+        </div>
         <div class="eyebrow">Личный маршрут</div>
         <h1 id="trip-title">Личный маршрут</h1>
         <p id="trip-subtitle">Загрузка…</p>
@@ -36,7 +39,7 @@
       </footer>
     </aside>
 
-    <main class="map-pane" aria-label="Карта">
+    <main class="map-pane" id="map-pane" aria-label="Карта">
       <div id="map"></div>
 
       <section class="map-card" id="map-card" hidden aria-live="polite">
@@ -78,6 +81,6 @@
     }
   </script>
   <script src="vendor/leaflet/leaflet.js"></script>
-  <script type="module" src="unlock.js?v=233141d661e9"></script>
+  <script type="module" src="unlock.js?v=ffc290ccf9c2"></script>
 </body>
 </html>

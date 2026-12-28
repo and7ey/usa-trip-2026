@@ -1,7 +1,8 @@
 // Парольный вход для статической сборки.
 // Данные лежат в payload.enc (AES-256-GCM), ключ выводится из пароля через PBKDF2.
 const LANG_KEY = 'trip-lang';
-const STORAGE_KEY = 'trip-session-key';
+const STORAGE_KEY = 'trip-device-key';
+const LEGACY_STORAGE_KEY = 'trip-session-key';
 (() => {
   try {
     const url = new URL(location.href);
@@ -29,7 +30,7 @@ const STR = {
     intro: 'Это защищённая страница. Введите ключ, чтобы открыть даты, события и карту поездки.',
     label: 'Ключ доступа',
     submit: 'Открыть маршрут',
-    note: 'Данные зашифрованы в браузере: ключ не передаётся на сервер и не хранится в репозитории. Ссылка вида <code>?pass=…</code> открывает страницу сразу — параметр убирается из адресной строки.',
+    note: 'Данные зашифрованы в браузере: пароль не передаётся на сервер и не хранится в репозитории. На этом устройстве запоминается производный ключ (не сам пароль), чтобы не вводить его повторно; его можно удалить, очистив данные сайта. Ссылка вида <code>?pass=…</code> открывает страницу сразу — параметр убирается из адресной строки.',
     checking: 'Проверяем…',
     wrong: 'Неверный ключ. Попробуйте ещё раз.',
     badLink: 'Ключ из ссылки не подошёл. Введите ключ вручную.',
@@ -44,7 +45,7 @@ const STR = {
     intro: 'This is a protected page. Enter the key to open the trip dates, events and map.',
     label: 'Access key',
     submit: 'Open itinerary',
-    note: 'Data is decrypted in your browser: the key is not sent to the server and is not stored in the repository. A link like <code>?pass=…</code> opens the page immediately — the parameter is removed from the address bar.',
+    note: 'Data is decrypted in your browser: the password is not sent to the server and is not stored in the repository. A derived key (not the password itself) is remembered on this device so you do not have to enter it again; you can remove it by clearing the site data. A link like <code>?pass=…</code> opens the page immediately — the parameter is removed from the address bar.',
     checking: 'Checking…',
     wrong: 'Incorrect key. Try again.',
     badLink: 'The key from the link did not work. Enter it manually.',
@@ -128,7 +129,7 @@ const bytesToB64 = bytes => {
 
 async function getEnvelope() {
   if (envelope) return envelope;
-  const response = await fetch('payload.enc?v=c2a831924b64', { cache: 'no-store' });
+  const response = await fetch('payload.enc?v=e5399384fa2c', { cache: 'no-store' });
   if (!response.ok) throw Error(S.loadingError);
   envelope = await response.json();
   if (envelope?.v !== 1) throw Error(S.formatError);
@@ -169,7 +170,7 @@ function boot(payload) {
   const text = document.createElement('p');
   text.textContent = S.building;
   loading.append(mark, text);
-  return import('./app.js?v=adcdc9741ab4');
+  return import('./app.js?v=9b80b0973f1b');
 }
 
 function showError(message) {
@@ -219,11 +220,36 @@ function showForm(message = '') {
   if (message) showError(message);
 }
 
+function readStoredKey() {
+  try {
+    const value = localStorage.getItem(STORAGE_KEY);
+    if (value) return value;
+  } catch {}
+  try { return sessionStorage.getItem(LEGACY_STORAGE_KEY); } catch { return null; }
+}
+
+function saveStoredKey(value) {
+  let persisted = false;
+  try {
+    localStorage.setItem(STORAGE_KEY, value);
+    persisted = true;
+  } catch {}
+  try { sessionStorage.removeItem(LEGACY_STORAGE_KEY); } catch {}
+  if (!persisted) {
+    try { sessionStorage.setItem(LEGACY_STORAGE_KEY, value); } catch {}
+  }
+}
+
+function clearStoredKey() {
+  try { localStorage.removeItem(STORAGE_KEY); } catch {}
+  try { sessionStorage.removeItem(LEGACY_STORAGE_KEY); } catch {}
+}
+
 async function unlockWith(password) {
   const data = await getEnvelope();
   const key = await deriveKey(password, data);
   const payload = await decryptWithKey(key, data);
-  sessionStorage.setItem(STORAGE_KEY, bytesToB64(new Uint8Array(await crypto.subtle.exportKey('raw', key))));
+  saveStoredKey(bytesToB64(new Uint8Array(await crypto.subtle.exportKey('raw', key))));
   await boot(payload);
 }
 
@@ -250,14 +276,16 @@ async function start() {
   }
   try {
     const data = await getEnvelope();
-    const saved = sessionStorage.getItem(STORAGE_KEY);
+    const saved = readStoredKey();
     if (saved) {
       try {
         const key = await importSessionKey(saved);
-        await boot(await decryptWithKey(key, data));
+        const payload = await decryptWithKey(key, data);
+        saveStoredKey(saved);
+        await boot(payload);
         return;
       } catch {
-        sessionStorage.removeItem(STORAGE_KEY);
+        clearStoredKey();
       }
     }
     showForm();

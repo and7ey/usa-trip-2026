@@ -39,6 +39,7 @@ const UI = {
     howToGetFromHotel: 'Как добраться от отеля',
     routeLabel: 'Маршрут', code: 'Код',
     allRoute: 'Весь маршрут',
+    hideMap: 'Скрыть карту', showMap: 'Показать карту',
     legendPoint: 'точка', legendHotel: 'отель', legendSight: 'событие',
     legendFlight: 'самолёт', legendTrain: 'поезд', legendBus: 'автобус',
     sidebarAria: 'Даты и события', listAria: 'Города и маршруты поездки', mapAria: 'Карта',
@@ -77,6 +78,7 @@ const UI = {
     howToGetFromHotel: 'How to get there from the hotel',
     routeLabel: 'Route', code: 'Code',
     allRoute: 'Whole route',
+    hideMap: 'Hide map', showMap: 'Show map',
     legendPoint: 'point', legendHotel: 'hotel', legendSight: 'event',
     legendFlight: 'flight', legendTrain: 'train', legendBus: 'bus',
     sidebarAria: 'Dates and events', listAria: 'Trip cities and routes', mapAria: 'Map',
@@ -223,6 +225,21 @@ if (sidebar) sidebar.setAttribute('aria-label', T.sidebarAria);
 if (els.list) els.list.setAttribute('aria-label', T.listAria);
 const mapPane = document.querySelector('.map-pane');
 if (mapPane) mapPane.setAttribute('aria-label', T.mapAria);
+
+const MAP_STATE_KEY = 'trip-map-collapsed';
+const appShell = document.querySelector('.app-shell');
+const mapSwitch = document.getElementById('map-switch');
+let mapCollapsed = (() => {
+  try { return localStorage.getItem(MAP_STATE_KEY) === '1'; } catch { return false; }
+})();
+const syncMapSwitch = () => {
+  if (appShell) appShell.classList.toggle('map-collapsed', mapCollapsed);
+  if (mapSwitch) {
+    mapSwitch.textContent = mapCollapsed ? T.showMap : T.hideMap;
+    mapSwitch.setAttribute('aria-expanded', mapCollapsed ? 'false' : 'true');
+  }
+};
+syncMapSwitch();
 const mapLegend = document.querySelector('.map-legend');
 if (mapLegend) {
   mapLegend.innerHTML = [
@@ -1163,6 +1180,21 @@ function selectStop(cityId, type, itemId, fly = true) {
 }
 
 els.reset.addEventListener('click', showOverview);
+
+function setMapCollapsed(collapsed, persist = true) {
+  mapCollapsed = collapsed;
+  if (persist) {
+    try { localStorage.setItem(MAP_STATE_KEY, collapsed ? '1' : '0'); } catch {}
+  }
+  syncMapSwitch();
+  if (!collapsed) {
+    requestAnimationFrame(() => map.invalidateSize({ animate: false }));
+  }
+}
+
+if (mapSwitch) {
+  mapSwitch.addEventListener('click', () => setMapCollapsed(!mapCollapsed));
+}
 
 buildOverview();
 
