@@ -129,7 +129,7 @@ const bytesToB64 = bytes => {
 
 async function getEnvelope() {
   if (envelope) return envelope;
-  const response = await fetch('payload.enc?v=e5399384fa2c', { cache: 'no-store' });
+  const response = await fetch('payload.enc?v=4b999825d9e3', { cache: 'no-store' });
   if (!response.ok) throw Error(S.loadingError);
   envelope = await response.json();
   if (envelope?.v !== 1) throw Error(S.formatError);
