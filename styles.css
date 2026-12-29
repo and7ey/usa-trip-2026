@@ -301,6 +301,7 @@ button, input { font: inherit; }
 .badge-train { background: #e1f4ec; color: #066147; }
 .badge-bus { background: #ffeadf; color: #a33b0e; }
 .badge-sight { background: #ede8fb; color: #5b2bb0; }
+.badge-food { background: #fef3c7; color: #92400e; }
 .badge-hotel { background: #fce7f3; color: #9d174d; }
 .badge-transfer { background: #eef2f6; color: #475569; }
 
@@ -583,6 +584,11 @@ button, input { font: inherit; }
 .legend-dot.sight {
   background: #7c3aed;
   box-shadow: 0 0 0 1px #b9a3ea;
+}
+
+.legend-dot.food {
+  background: #b45309;
+  box-shadow: 0 0 0 1px #e0b37a;
 }
 
 .legend-line {
@@ -898,6 +904,7 @@ button, input { font: inherit; }
 .stop-departure .stop-dot { background: #047857; box-shadow: 0 0 0 3px rgba(4, 120, 87, .13); }
 .stop-hotel .stop-dot { background: #be185d; box-shadow: 0 0 0 3px rgba(190, 24, 93, .13); }
 .stop-sight .stop-dot { background: #7c3aed; box-shadow: 0 0 0 3px rgba(124, 58, 237, .13); }
+.stop-food .stop-dot { background: #b45309; box-shadow: 0 0 0 3px rgba(180, 83, 9, .14); }
 
 .stop-body {
   flex: 1;
@@ -935,6 +942,9 @@ button, input { font: inherit; }
 }
 
 .stop-sight .stop-from { color: #6542a3; }
+.stop-food .stop-from { color: #92400e; }
+.stop-group-food { color: #92400e; }
+.stop-group-food span:last-child { color: #b08a5e; }
 .stop-departure .stop-from { color: #1e6a58; }
 .stop-meta { font-size: 9.8px; line-height: 1.3; color: #92a0b0; }
 

@@ -44,7 +44,8 @@ const UI = {
     legendFlight: 'самолёт', legendTrain: 'поезд', legendBus: 'автобус',
     sidebarAria: 'Даты и события', listAria: 'Города и маршруты поездки', mapAria: 'Карта',
     archive: 'Архив', archiveHint: 'Долгое нажатие — вернуть',
-    longPressHint: 'Долгое нажатие на раздел — в архив / вернуть'
+    longPressHint: 'Долгое нажатие на раздел — в архив / вернуть',
+    foodMode: 'Еда', foodGroup: 'Обед и ужин', foodOptions: '2 варианта', legendFood: 'еда'
   },
   en: {
     eyebrow: 'Personal itinerary',
@@ -83,7 +84,8 @@ const UI = {
     legendFlight: 'flight', legendTrain: 'train', legendBus: 'bus',
     sidebarAria: 'Dates and events', listAria: 'Trip cities and routes', mapAria: 'Map',
     archive: 'Archive', archiveHint: 'Long press to restore',
-    longPressHint: 'Long press a section to archive / restore'
+    longPressHint: 'Long press a section to archive / restore',
+    foodMode: 'Food', foodGroup: 'Food & dining', foodOptions: '2 options', legendFood: 'food'
   }
 };
 const T = UI[LANG];
@@ -177,6 +179,7 @@ const MODES = {
   train: { key: 'train', label: T.modeTrain, color: '#047857', badge: 'badge-train' },
   bus: { key: 'bus', label: T.modeBus, color: '#c2410c', badge: 'badge-bus' },
   sight: { key: 'sight', label: T.modeSight, color: '#7c3aed', badge: 'badge-sight' },
+  food: { key: 'food', label: T.foodMode, color: '#b45309', badge: 'badge-food' },
   hotel: { key: 'hotel', label: T.modeHotel, color: '#be185d', badge: 'badge-hotel' }
 };
 
@@ -246,6 +249,7 @@ if (mapLegend) {
     ['legend-dot', 'legendPoint'],
     ['legend-dot hotel', 'legendHotel'],
     ['legend-dot sight', 'legendSight'],
+    ['legend-dot food', 'legendFood'],
     ['legend-line flight', 'legendFlight'],
     ['legend-line train', 'legendTrain'],
     ['legend-line bus', 'legendBus']
@@ -270,6 +274,7 @@ const transitByCity = new Map((data.transit?.items || []).map(row => [row.cityId
 
 const modeOf = item => {
   if (!item) return 'sight';
+  if (item.kind === 'food' || item.mode === 'food') return 'food';
   if (item.kind === 'hotel') return 'hotel';
   if (item.kind === 'transfer') return MODES[item.mode] ? item.mode : 'flight';
   return 'sight';
@@ -467,6 +472,30 @@ function buildCity(city) {
         fromLine: `${T.fromHotel}: ${fh.time} · ${fh.mode}${fh.distance ? ` · ${fh.distance}` : ''}`
       });
       btn.addEventListener('click', () => selectStop(city.id, 'attraction', attraction.itemId, true));
+      body.append(btn);
+    }
+  }
+
+  if (city.food?.length) {
+    const label = document.createElement('div');
+    label.className = 'stop-group-label stop-group-food';
+    label.innerHTML = `<span>${escapeHtml(T.foodGroup)}</span><span>${escapeHtml(T.foodOptions)}</span>`;
+    body.append(label);
+
+    for (const foodEntry of city.food) {
+      const item = itemById.get(foodEntry.itemId);
+      if (!item) continue;
+      const key = `${city.id}:food:${item.id}`;
+      const btn = stopButton({
+        key,
+        kind: 'food',
+        title: item.title,
+        badge: T.foodMode,
+        badgeClass: 'badge-food',
+        when: `${item.date || ''}${item.time ? ` · ${item.time}` : ''}`,
+        fromLine: T.foodOptions
+      });
+      btn.addEventListener('click', () => selectStop(city.id, 'food', item.id, true));
       body.append(btn);
     }
   }
@@ -782,11 +811,13 @@ function buildOverview() {
     const mapInfo = item.map;
     if (!mapInfo) continue;
     const color = modeInfo(item).color;
-    const points = mapInfo.type === 'route'
+    const basePoints = mapInfo.type === 'route'
       ? (Array.isArray(mapInfo.points) ? mapInfo.points : [])
-      : (Array.isArray(mapInfo.coords) ? [mapInfo.coords] : []);
+      : mapInfo.type === 'food'
+        ? (Array.isArray(mapInfo.places) ? mapInfo.places.map(place => place.coords).filter(Array.isArray) : [])
+        : (Array.isArray(mapInfo.coords) ? [mapInfo.coords] : []);
 
-    for (const coord of points) {
+    for (const coord of basePoints) {
       if (!Array.isArray(coord) || coord.length < 2) continue;
       const key = `${Number(coord[0]).toFixed(3)},${Number(coord[1]).toFixed(3)}`;
       if (overviewSeen.has(key)) continue;
@@ -1097,6 +1128,28 @@ function selectStop(cityId, type, itemId, fly = true) {
     });
     if (bounds.isValid()) fitBounds(bounds, 13, fly);
     else if (hotelCoord) map.setView(L.latLng(hotelCoord[0], hotelCoord[1]), 14, { animate: fly && !reducedMotion });
+    return;
+  }
+
+  if (type === 'food' && itemId) {
+    const item = itemById.get(itemId);
+    if (!item) return;
+    const places = Array.isArray(item.map?.places) ? item.map.places : [];
+    const bounds = L.latLngBounds([]);
+    places.forEach((place, index) => {
+      if (!Array.isArray(place.coords) || place.coords.length < 2) return;
+      addPoint(place.coords, MODES.food.color, { label: String(index + 1), tooltip: place.name, z: 420 });
+      bounds.extend(L.latLng(place.coords[0], place.coords[1]));
+    });
+    setCard({
+      kicker: `${city.name} · ${item.date || ''} · ${T.foodGroup}`,
+      title: item.title,
+      time: `${item.date || ''}${item.time ? ` · ${item.time}` : ''}`,
+      desc: item.description || '',
+      links: item.links || [],
+      routeLine: places.map((place, index) => `${index + 1}. ${place.name}`).join(' · ')
+    });
+    if (bounds.isValid()) fitBounds(bounds, 14, fly);
     return;
   }
 
